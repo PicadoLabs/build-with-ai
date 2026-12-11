@@ -3283,7 +3283,7 @@ async function runTests() {
     const defaults = resolveProviderConfig({});
     assert.strictEqual(defaults.provider, 'openai', 'Default provider must be openai');
     assert.strictEqual(defaults.baseUrl, 'https://api.openai.com/v1');
-    assert.strictEqual(defaults.model, 'gpt-4o-mini');
+    assert.strictEqual(defaults.model, 'gpt-6-luna');
     assert.strictEqual(defaults.apiKey, null, 'No key configured → null');
 
     process.env.ANTHROPIC_API_KEY = 'env-key';
@@ -3411,14 +3411,14 @@ async function runTests() {
 
   calls.length = 0;
   const openaiText = await chatCompletion(
-    { kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', apiKey: 'k' },
+    { kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6-luna', apiKey: 'k' },
     messages,
     { fetchImpl: mockFetch({ choices: [{ message: { content: 'hi' } }] }) }
   );
   assert.strictEqual(openaiText, 'hi');
   assert.ok(calls[0].url.endsWith('/chat/completions'), 'OpenAI-compatible path');
   assert.strictEqual(calls[0].init.headers.authorization, 'Bearer k');
-  assert.strictEqual(JSON.parse(calls[0].init.body).model, 'gpt-4o-mini');
+  assert.strictEqual(JSON.parse(calls[0].init.body).model, 'gpt-6-luna');
   assert.strictEqual(
     JSON.parse(calls[0].init.body).temperature,
     0.2,

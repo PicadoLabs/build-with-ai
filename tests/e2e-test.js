@@ -315,7 +315,7 @@ async function executeFullE2ETest() {
     assert(budget.systemTokens > 0, 'The --run system prompt is counted');
     assert.strictEqual(budget.totalTokens, budget.promptTokens + budget.systemTokens);
     assert.strictEqual(budget.provider, 'openai');
-    assert.strictEqual(budget.model, 'gpt-4o-mini');
+    assert.strictEqual(budget.model, 'gpt-6-luna');
     assert.strictEqual(budget.contextWindow, 128000);
     assert.strictEqual(budget.status, 'ok');
 
