@@ -3300,10 +3300,10 @@ async function runTests() {
 
     const fromEnv = resolveProviderConfig({ provider: 'anthropic' });
     assert.strictEqual(fromEnv.apiKey, 'env-key', 'Env var must be picked up');
-    assert.strictEqual(fromEnv.model, 'claude-haiku-5-5');
+    assert.strictEqual(fromEnv.model, 'claude-sonnet-5-5');
 
     const geminiDefault = resolveProviderConfig({ provider: 'gemini' });
-    assert.strictEqual(geminiDefault.model, 'gemini-3.8-flash', 'Gemini must default to a supported model');
+    assert.strictEqual(geminiDefault.model, 'gemini-4-hydrogen', 'Gemini must default to a supported model');
     const geminiFromFlag = resolveProviderConfig({ provider: 'gemini', model: 'custom-gemini-model' });
     assert.strictEqual(geminiFromFlag.model, 'custom-gemini-model', 'Explicit Gemini model must take precedence');
 
@@ -3448,7 +3448,7 @@ async function runTests() {
 
   calls.length = 0;
   const anthropicText = await chatCompletion(
-    { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-haiku-5-5', apiKey: 'ak' },
+    { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
     messages,
     { fetchImpl: mockFetch({ content: [{ type: 'text', text: 'claude says hi' }] }) }
   );
@@ -3465,7 +3465,7 @@ async function runTests() {
     {
       kind: 'gemini',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       apiKey: 'gk'
     },
     messages,
@@ -3477,7 +3477,7 @@ async function runTests() {
   );
   assert.strictEqual(geminiText, 'gemini says hi');
   assert.ok(calls[0].url.includes(':generateContent'), 'Gemini path');
-  assert.ok(calls[0].url.includes('gemini-3.8-flash'), 'Gemini model in URL');
+  assert.ok(calls[0].url.includes('gemini-4-hydrogen'), 'Gemini model in URL');
   assert.strictEqual(calls[0].init.headers['x-goog-api-key'], 'gk');
   const geminiBody = JSON.parse(calls[0].init.body);
   assert.strictEqual(geminiBody.systemInstruction.parts[0].text, 'Be terse.');
