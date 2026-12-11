@@ -164,6 +164,42 @@ function runTests() {
     result = runValidate(standalone, ['--template', path.join(standalone, 'missing.json')]);
     expectFailure(result, /missing\.json/i);
 
+    const { validateTemplate } = require('../lib/validator');
+    const traversal = makeTemplate();
+    traversal.steps[0].targetFiles = ['../../etc/passwd'];
+    const traversalResult = validateTemplate(traversal);
+    assert.strictEqual(
+      traversalResult.valid,
+      false,
+      `Traversal targetFiles accepted: ${JSON.stringify(traversalResult)}`
+    );
+    assert.match(traversalResult.errors.join('\n'), /path traversal or absolute paths: "\.\.\/\.\.\/etc\/passwd"/);
+
+    const rejectedTargets = [
+      '..\\..\\secret.txt',
+      '/etc/passwd',
+      'C:\\Windows\\win.ini',
+      '\\\\server\\share\\file.txt'
+    ];
+    for (const target of rejectedTargets) {
+      const bad = makeTemplate();
+      bad.steps[0].targetFiles = [target];
+      const badResult = validateTemplate(bad);
+      assert.strictEqual(badResult.valid, false, `Unsafe targetFiles accepted: ${target}`);
+      assert.match(badResult.errors.join('\n'), /path traversal or absolute paths/);
+    }
+
+    const notArray = makeTemplate();
+    notArray.steps[0].targetFiles = 'src/index.js';
+    const notArrayResult = validateTemplate(notArray);
+    assert.strictEqual(notArrayResult.valid, false, 'Non-array targetFiles accepted');
+    assert.match(notArrayResult.errors.join('\n'), /targetFiles must be an array of strings/);
+
+    const valid = makeTemplate();
+    valid.steps[0].targetFiles = ['src/index.js', 'docs/guide.md'];
+    const validResult = validateTemplate(valid);
+    assert.strictEqual(validResult.valid, true, `Valid targetFiles rejected: ${JSON.stringify(validResult)}`);
+
     console.log('Project and template validation tests passed.');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
