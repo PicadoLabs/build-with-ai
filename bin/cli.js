@@ -78,6 +78,25 @@ program
     });
   });
 
+/**
+ * Validates a CLI stepNumber argument against 1..totalSteps.
+ *
+ * @param {string|number} stepNumber
+ * @param {number} totalSteps
+ * @returns {{ valid: true, step: number } | { valid: false, reason: 'format' | 'range' }}
+ */
+function validateStepNumberArg(stepNumber, totalSteps) {
+  const raw = String(stepNumber);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1) {
+    return { valid: false, reason: 'format' };
+  }
+  const step = Number(raw);
+  if (!Number.isInteger(totalSteps) || totalSteps < 1 || step > totalSteps) {
+    return { valid: false, reason: 'range' };
+  }
+  return { valid: true, step };
+}
+
 program
   .command('history [stepNumber]')
   .description('List recorded step logs or display the full markdown for a step.')
@@ -87,20 +106,31 @@ program
       logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
       process.exit(1);
     }
-    if (
-      stepNumber !== undefined &&
-      (!/^\d+$/.test(stepNumber) || !Number.isSafeInteger(Number(stepNumber)) || Number(stepNumber) < 1)
-    ) {
-      logger.error('Step number must be a positive integer. Example: `npx build-with-ai history 2`.');
-      process.exit(1);
+    let requestedStep = null;
+    if (stepNumber !== undefined) {
+      const state = loadState();
+      const template = getTemplate(state.templateId);
+      const totalSteps = template ? template.steps.length : state.totalSteps || 0;
+      const validation = validateStepNumberArg(stepNumber, totalSteps);
+      if (!validation.valid) {
+        if (validation.reason === 'range' && totalSteps > 0) {
+          logger.error(
+            `Step number must be a positive integer between 1 and ${totalSteps}. Example: \`npx build-with-ai history 2\`.`
+          );
+        } else {
+          logger.error('Step number must be a positive integer. Example: `npx build-with-ai history 2`.');
+        }
+        process.exit(1);
+      }
+      requestedStep = validation.step;
     }
     const history = getAllHistory();
     if (options.json) {
-      if (stepNumber !== undefined) {
-        const entry = history.find((item) => item.step === Number(stepNumber));
+      if (requestedStep !== null) {
+        const entry = history.find((item) => item.step === requestedStep);
         if (!entry) {
           logger.error(
-            `No recorded history for step ${stepNumber}. Run \`npx build-with-ai history\` to list available logs.`
+            `No recorded history for step ${requestedStep}. Run \`npx build-with-ai history\` to list available logs.`
           );
           process.exit(1);
         }
@@ -110,11 +140,11 @@ program
       console.log(JSON.stringify(history, null, 2));
       return;
     }
-    if (stepNumber !== undefined) {
-      const entry = history.find((item) => item.step === Number(stepNumber));
+    if (requestedStep !== null) {
+      const entry = history.find((item) => item.step === requestedStep);
       if (!entry) {
         logger.error(
-          `No recorded history for step ${stepNumber}. Run \`npx build-with-ai history\` to list available logs.`
+          `No recorded history for step ${requestedStep}. Run \`npx build-with-ai history\` to list available logs.`
         );
         process.exit(1);
       }
@@ -708,7 +738,12 @@ async function runJumpCommand(stepNumber) {
   let target;
 
   if (stepNumber !== undefined) {
-    target = Number(stepNumber);
+    const validation = validateStepNumberArg(stepNumber, totalSteps);
+    if (!validation.valid) {
+      logger.error(`Invalid step number. Must be between 1 and ${totalSteps}.`);
+      process.exit(1);
+    }
+    target = validation.step;
   } else {
     // Interactive step picker
     if (!template || !template.steps) {
