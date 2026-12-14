@@ -45,6 +45,12 @@ const logger = require('../lib/logger');
 
 const program = new Command();
 
+function requireInitializedProject() {
+  if (isInitialized()) return;
+  logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
+  process.exit(1);
+}
+
 const { getMappings } = require('../lib/models');
 const { buildTokenBudget, formatBudgetWarning } = require('../lib/tokenBudget');
 
@@ -102,10 +108,7 @@ program
   .description('List recorded step logs or display the full markdown for a step.')
   .option('--json', 'Output history entries as JSON')
   .action((stepNumber, options) => {
-    if (!isInitialized()) {
-      logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-      process.exit(1);
-    }
+    requireInitializedProject();
     let requestedStep = null;
     if (stepNumber !== undefined) {
       const state = loadState();
@@ -610,10 +613,7 @@ function buildNextTokenBudget({ currentStepNum, totalSteps, resolvedPrompt, targ
 }
 
 async function runNextCommand(options = {}) {
-  if (!isInitialized()) {
-    logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-    process.exit(1);
-  }
+  requireInitializedProject();
 
   const state = loadState();
   const context = loadContext();
@@ -726,10 +726,7 @@ async function runNextCommand(options = {}) {
 }
 
 async function runJumpCommand(stepNumber) {
-  if (!isInitialized()) {
-    logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-    process.exit(1);
-  }
+  requireInitializedProject();
 
   const state = loadState();
   const template = getTemplate(state.templateId);
@@ -788,10 +785,7 @@ async function runJumpCommand(stepNumber) {
 }
 
 function runContextCommand(key) {
-  if (!isInitialized()) {
-    logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-    process.exit(1);
-  }
+  requireInitializedProject();
 
   const context = loadContext();
 
@@ -830,10 +824,7 @@ function runContextCommand(key) {
 }
 
 function runStatusCommand(options = {}) {
-  if (!isInitialized()) {
-    logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-    process.exit(1);
-  }
+  requireInitializedProject();
 
   const state = loadState();
   const context = loadContext();
@@ -907,10 +898,7 @@ function runStatusCommand(options = {}) {
 }
 
 async function runUiCommand(options = {}) {
-  if (!isInitialized()) {
-    logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-    process.exit(1);
-  }
+  requireInitializedProject();
 
   const port = Number(options.port);
   if (!/^\d+$/.test(String(options.port)) || port > 65535) {
@@ -948,10 +936,7 @@ async function runUiCommand(options = {}) {
 }
 
 async function runExportCommand(options = {}) {
-  if (!isInitialized()) {
-    logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-    process.exit(1);
-  }
+  requireInitializedProject();
   if (options.rules) {
     if ((await runRulesExport(process.cwd(), options)) === false) process.exitCode = 1;
     return;
@@ -1007,10 +992,7 @@ program
   .option('--from-clipboard', 'Read the AI response from the system clipboard and auto-extract decisions')
   .option('--auto', 'Alias for --from-clipboard')
   .action(async (options) => {
-    if (!isInitialized()) {
-      logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-      process.exit(1);
-    }
+    requireInitializedProject();
 
     const state = loadState();
     const context = loadContext();
@@ -1311,10 +1293,7 @@ program
   .command('back')
   .description('Move back to the previous step without deleting history.')
   .action(() => {
-    if (!isInitialized()) {
-      logger.error('No project found in this directory.');
-      process.exit(1);
-    }
+    requireInitializedProject();
 
     const state = loadState();
     const current = state.currentStep || 1;
@@ -1343,10 +1322,7 @@ program
   .command('undo')
   .description('Undo the last completed step, restoring its state and context decisions.')
   .action(() => {
-    if (!isInitialized()) {
-      logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-      process.exit(1);
-    }
+    requireInitializedProject();
 
     const result = undoLastStep();
 
@@ -1394,10 +1370,7 @@ program
   .command('set <key> <value>')
   .description('Update a context.json decision by dot-notation key (e.g. set decisions.database "PostgreSQL").')
   .action((key, value) => {
-    if (!isInitialized()) {
-      logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-      process.exit(1);
-    }
+    requireInitializedProject();
 
     const context = loadContext();
     const prev = getByPath(context, key);
@@ -1433,10 +1406,7 @@ program
   .command('config')
   .description('Interactively browse and edit recorded context decisions.')
   .action(async () => {
-    if (!isInitialized()) {
-      logger.error('No project found in this directory. Run `npx build-with-ai init` first.');
-      process.exit(1);
-    }
+    requireInitializedProject();
 
     // Non-interactive fallback: point at the headless equivalents instead of hanging on a prompt.
     if (!process.stdin.isTTY) {
