@@ -2032,6 +2032,34 @@ async function runTests() {
   assert.strictEqual(versionOutput, pkg.version, `--version should print ${pkg.version}, got ${versionOutput}`);
   console.log('  ✔ --version flag prints correct version and exits successfully.');
 
+  const uninitializedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-uninitialized-'));
+  try {
+    for (const args of [
+      ['next'],
+      ['done'],
+      ['status'],
+      ['back'],
+      ['undo'],
+      ['export'],
+      ['context'],
+      ['set', 'key', 'value'],
+      ['history'],
+      ['jump', '1'],
+      ['ui'],
+      ['config']
+    ]) {
+      const result = spawnSync(process.execPath, [cliPath, ...args], { cwd: uninitializedDir, encoding: 'utf8' });
+      assert.strictEqual(result.status, 1, `${args[0]} should exit with status 1`);
+      assert.match(
+        result.stderr,
+        /Run `npx build-with-ai init` first\./,
+        `${args[0]} should explain how to initialize`
+      );
+    }
+  } finally {
+    fs.rmSync(uninitializedDir, { recursive: true, force: true });
+  }
+
   // Test 13: targetFiles soft validation helpers
   console.log('\n Test 13: targetFiles existence check');
   const targetFilesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-targetfiles-'));
