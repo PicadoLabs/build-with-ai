@@ -4841,6 +4841,71 @@ async function runTests() {
     await new Promise((resolve) => remoteInitServer.close(resolve));
   }
 
+  await withInitTempDir('buildwithai-step-validation-', (dir) => {
+    console.log('\n▶ Test: jump and history step number validation (#281)');
+    const initRes = runInitCli(dir, ['-y']);
+    assert.strictEqual(initRes.status, 0, `init must succeed. Output: ${initCliOutput(initRes)}`);
+
+    const initialState = loadState(dir);
+    const totalSteps = initialState.totalSteps;
+    assert.ok(Number.isInteger(totalSteps) && totalSteps >= 2, 'default template must have at least 2 steps');
+
+    const runCli = (args) =>
+      spawnSync(process.execPath, [initCliBin, ...args], {
+        cwd: dir,
+        env: initCliEnv,
+        encoding: 'utf8',
+        timeout: 10000,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+
+    const invalidInputs = ['abc', '0', '-1', '1.5', '1.0', '1e2', '0x1', '', String(totalSteps + 1)];
+    for (const invalid of invalidInputs) {
+      const jumpRes = runCli(['jump', '--', invalid]);
+      assert.strictEqual(jumpRes.status, 1, `jump ${JSON.stringify(invalid)} must exit 1`);
+      assert.ok(
+        jumpRes.stderr.includes(`Invalid step number. Must be between 1 and ${totalSteps}.`),
+        `jump ${JSON.stringify(invalid)} must show valid range. stderr: ${jumpRes.stderr}`
+      );
+    }
+    assert.strictEqual(loadState(dir).currentStep, 1, 'invalid jump calls must not mutate currentStep');
+
+    for (const boundary of [1, totalSteps]) {
+      const jumpOk = runCli(['jump', String(boundary)]);
+      assert.strictEqual(jumpOk.status, 0, `jump ${boundary} must exit 0. stderr: ${jumpOk.stderr}`);
+      assert.strictEqual(loadState(dir).currentStep, boundary, `jump ${boundary} must update currentStep`);
+    }
+
+    saveHistory(1, '# Step 1 history\n', dir);
+    saveHistory(totalSteps, `# Step ${totalSteps} history\n`, dir);
+
+    for (const invalidFormat of ['abc', '0', '-1', '1.5', '1.0', '1e2', '0x1', '']) {
+      const histRes = runCli(['history', '--', invalidFormat]);
+      assert.strictEqual(histRes.status, 1, `history ${JSON.stringify(invalidFormat)} must exit 1`);
+      assert.ok(
+        histRes.stderr.includes('Step number must be a positive integer.'),
+        `history ${JSON.stringify(invalidFormat)} must report positive integer error. stderr: ${histRes.stderr}`
+      );
+    }
+
+    for (const extraArgs of [[], ['--json']]) {
+      const outOfRange = String(totalSteps + 1);
+      const histRangeRes = runCli(['history', outOfRange, ...extraArgs]);
+      assert.strictEqual(histRangeRes.status, 1, `history ${outOfRange} must exit 1`);
+      assert.ok(
+        histRangeRes.stderr.includes(`Step number must be a positive integer between 1 and ${totalSteps}.`),
+        `history ${outOfRange} must report valid range. stderr: ${histRangeRes.stderr}`
+      );
+    }
+
+    for (const boundary of [1, totalSteps]) {
+      const histOk = runCli(['history', String(boundary)]);
+      assert.strictEqual(histOk.status, 0, `history ${boundary} must exit 0. stderr: ${histOk.stderr}`);
+      assert.ok(histOk.stdout.includes(`# Step ${boundary} history`), `history ${boundary} must print saved content`);
+    }
+    console.log('  ✔ jump and history validate invalid and boundary step numbers.');
+  });
+
   // Cleanup temp dir
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log('\n🎉 ALL TESTS PASSED SUCCESSFULLY! ✅\n');
