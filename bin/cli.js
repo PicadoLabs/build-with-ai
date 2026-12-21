@@ -37,7 +37,7 @@ const { runInit } = require('../lib/init');
 const { runValidate } = require('../lib/validate');
 const { scaffoldTemplateFile, lintTemplateFile } = require('../lib/template');
 const { runResume } = require('../lib/resume');
-const { runExport } = require('../lib/export');
+const { runExport, runSkillExport } = require('../lib/export');
 const { runRulesExport } = require('../lib/rules');
 const { buildStatusSummary } = require('../lib/status');
 const { DEFAULT_PORT, startDashboardServer, openBrowser } = require('../lib/dashboard');
@@ -178,7 +178,10 @@ program
   .option('--name <string>', 'Project name for non-interactive initialization')
   .option('--level <level>', 'Experience level: Beginner, Intermediate, or Experienced')
   .option('--idea <string>', 'One-line project idea / problem description')
-  .option('--rules', 'Sync editor rule files (.cursorrules, .windsurfrules, CLAUDE.md) from context.json after init')
+  .option(
+    '--rules',
+    'Sync editor rule files (.cursorrules, .windsurfrules, CLAUDE.md, AGENTS.md) from context.json after init'
+  )
   .action(async (options) => {
     await runInit({ ...options, nonInteractive: !process.stdin.isTTY });
     if (options.rules) {
@@ -934,7 +937,13 @@ async function runUiCommand(options = {}) {
 async function runExportCommand(options = {}) {
   requireInitializedProject();
   if (options.rules) {
-    if ((await runRulesExport(process.cwd(), options)) === false) process.exitCode = 1;
+    if ((await runRulesExport(process.cwd(), options)) === false) {
+      process.exitCode = 1;
+      return;
+    }
+    if (options.skill && (await runSkillExport(process.cwd(), options)) === false) {
+      process.exitCode = 1;
+    }
     return;
   }
   if ((await runExport(process.cwd(), options)) === false) process.exitCode = 1;
@@ -1463,11 +1472,12 @@ program
   .description('Export project, architecture, and agent documentation (or editor rule files with --rules).')
   .option(
     '--rules',
-    'Sync editor rule files (.cursorrules, .cursor/rules/project-decisions.mdc, .windsurfrules, CLAUDE.md, .github/copilot-instructions.md) from context.json'
+    'Sync editor rule files (.cursorrules, .cursor/rules/project-decisions.mdc, .windsurfrules, CLAUDE.md, .github/copilot-instructions.md, AGENTS.md) from context.json'
   )
+  .option('--skill', 'Generate SKILL.md with concise project context, workflow commands, and key decisions')
   .option('--dry-run', 'Show which files would be generated without writing them')
   .option('-o, --out-dir <path>', 'Write documentation to a custom output directory')
-  .option('-f, --force', 'Overwrite existing README.md, ARCHITECTURE.md, and AGENTS.md')
+  .option('-f, --force', 'Overwrite existing README.md, ARCHITECTURE.md, AGENTS.md, and SKILL.md')
   .action(async (options) => {
     await runExportCommand(options);
   });
