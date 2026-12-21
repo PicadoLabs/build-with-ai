@@ -20,7 +20,7 @@
         "decisions.coreValueProp"
       ],
       "expectedOutput": "A concise problem statement, primary user persona, and clear unique value proposition.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building a web project called \"{{project.name}}\".\nThe concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\nPlease act as a Principal Product Architect and help me refine this idea:\n1. Define the primary target audience and user persona.\n2. Summarize the core pain point this user faces today.\n3. Formulate a crisp 2-sentence Value Proposition explaining how this app solves that pain point.\n4. List 3 key metrics that would define whether this project succeeds."
     },
@@ -38,7 +38,7 @@
         "decisions.nonGoals"
       ],
       "expectedOutput": "A prioritized list of 3-5 core MVP user stories and an explicit list of non-goals (deferred features).",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "Based on our core value proposition:\n\"{{decisions.coreValueProp}}\"\n\nHelp me define the minimum viable product (MVP) scope for \"{{project.name}}\":\n1. List exactly 3 to 5 non-negotiable MVP features (user stories in 'As a [user], I want to [action] so that [benefit]' format).\n2. List 3 to 5 features that are tempting but should explicitly be NON-GOALS for V1.\n3. Outline the single core user flow from first visit to value delivery."
     },
@@ -58,7 +58,7 @@
         "decisions.database"
       ],
       "expectedOutput": "Selected frontend framework, backend framework/runtime, database, styling solution, and hosting targets.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "package.json"
       ],
@@ -80,7 +80,7 @@
         "decisions.folderStructure"
       ],
       "expectedOutput": "A clean directory structure breakdown and component interaction diagram/flow.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "We have chosen the following tech stack for \"{{project.name}}\":\nFrontend: {{decisions.frontendStack}}\nBackend: {{decisions.backendStack}}\nDatabase: {{decisions.database}}\n\nPlease design the system architecture:\n1. Provide the recommended directory and file layout.\n2. Detail the data flow from client UI interaction down to database persistence and back.\n3. Outline separation of concerns (React Server Components vs Client Components, Server Actions for data mutations, data access layer)."
     },
@@ -98,7 +98,7 @@
         "decisions.dataModels"
       ],
       "expectedOutput": "Complete database schema (SQL DDL or ORM models like Prisma/Drizzle) with relations and constraints.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "prisma/schema.prisma",
         "src/db/schema.ts"
@@ -118,7 +118,7 @@
         "decisions.apiEndpoints"
       ],
       "expectedOutput": "A clean API contract table including endpoint paths, methods, request bodies, and JSON responses.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/app/api/",
         "src/routes/"
@@ -140,7 +140,7 @@
         "decisions.envVariables"
       ],
       "expectedOutput": "Step-by-step terminal commands to create the project, install packages, and create `.env.example`.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "package.json",
         ".env.example",
@@ -162,7 +162,7 @@
         "decisions.dbClientFile"
       ],
       "expectedOutput": "Database connection helper code, migration scripts, and a health-check script.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "src/lib/db.ts",
         "prisma/migrations/",
@@ -183,7 +183,7 @@
         "decisions.uiLayout"
       ],
       "expectedOutput": "Global layout component, Navbar, responsive container, and consistent theme styling.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/app/layout.tsx",
         "src/components/layout/Navbar.tsx",
@@ -205,7 +205,7 @@
         "decisions.authStrategy"
       ],
       "expectedOutput": "Password hashing, JWT / session cookies, register/login endpoints, and auth middleware.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/app/api/auth/",
         "src/middleware.ts",
@@ -227,7 +227,7 @@
         "decisions.authUI"
       ],
       "expectedOutput": "Accessible login and signup form components with loading states and error toasts.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/app/(auth)/login/page.tsx",
         "src/app/(auth)/signup/page.tsx",
@@ -250,7 +250,7 @@
         "decisions.coreApiCode"
       ],
       "expectedOutput": "Clean API route handlers with request sanitization, error handling, and database operations.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/app/api/",
         "src/services/",
@@ -272,7 +272,7 @@
         "decisions.creationFormUI"
       ],
       "expectedOutput": "Interactive form component with client-side validation, submit handler, and optimistic updates or toast feedback.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/components/forms/",
         "src/app/(dashboard)/create/"
@@ -293,7 +293,7 @@
         "decisions.listUI"
       ],
       "expectedOutput": "List/Grid component, item card component, skeleton loading state, and empty state placeholder.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/components/ui/",
         "src/app/(dashboard)/page.tsx"
@@ -313,7 +313,7 @@
         "decisions.filterUI"
       ],
       "expectedOutput": "Search input with debouncing, dropdown filters, sort selector, and pagination or infinite scroll.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/components/filters/",
         "src/hooks/useSearch.ts"
@@ -335,7 +335,7 @@
         "decisions.apiClient"
       ],
       "expectedOutput": "Centralized API client (fetch/axios wrapper), error boundary, and global toast notification system.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/lib/api.ts",
         "src/components/ErrorBoundary.tsx",
@@ -357,7 +357,7 @@
         "decisions.testSuite"
       ],
       "expectedOutput": "Test runner configuration (Jest/Vitest/Supertest) and working test files for API endpoints and core logic.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "tests/",
         "vitest.config.ts",
@@ -379,7 +379,7 @@
         "decisions.securityMeasures"
       ],
       "expectedOutput": "Security checklist, rate limiting middleware, helmet/CORS config, and sanitized inputs.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "src/middleware.ts",
         "src/lib/security.ts"
@@ -400,7 +400,7 @@
         "decisions.optimizations"
       ],
       "expectedOutput": "List of optimizations applied (caching, query optimization, lazy loading, code splitting).",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "next.config.js",
         "src/app/"
@@ -423,7 +423,7 @@
         "decisions.buildConfig"
       ],
       "expectedOutput": "Production build verification, deployment configuration file, and environment variable checklist.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "vercel.json",
         "Dockerfile",
@@ -445,7 +445,7 @@
         "decisions.liveUrl"
       ],
       "expectedOutput": "Live deployment link, smoke test checklist, and DNS / custom domain instructions.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [],
       "prompt": "Now let's launch \"{{project.name}}\" to production on {{decisions.deploymentPlatform}}:\n1. Step-by-step deployment guide (Git push, connecting repository, running remote migration).\n2. Post-deployment smoke test checklist (verifying signup, CRUD actions, error logs).\n3. Custom domain and SSL configuration overview."
     },
@@ -465,7 +465,7 @@
         "decisions.readmeSummary"
       ],
       "expectedOutput": "Complete, production-ready README.md markdown content with badges, architecture overview, and setup instructions.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "README.md",
         "docs/"
@@ -488,7 +488,7 @@
         "decisions.portfolioPitch"
       ],
       "expectedOutput": "Elevator pitch, resume bullet points (STAR method), and answers to common technical interview questions about the project.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [],
       "prompt": "Help me present \"{{project.name}}\" in portfolio reviews and technical interviews:\n1. 30-second elevator pitch.\n2. 3 strong resume bullet points using the Action-Context-Result (STAR) framework.\n3. Explanation of the biggest technical challenge faced and how it was resolved.\n4. Explanation of why {{decisions.frontendStack}} + {{decisions.backendStack}} + {{decisions.database}} was chosen over alternatives."
     }

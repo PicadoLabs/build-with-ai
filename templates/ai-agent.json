@@ -8,10 +8,16 @@
       "phase": "Discovery",
       "title": "Agent Purpose & Task Domain Definition",
       "goal": "Clarify the agent's primary task domain, input/output contract, and the problem RAG specifically solves.",
-      "requires": ["project.name", "project.idea"],
-      "writes": ["decisions.agentDomain", "decisions.ragNeed"],
+      "requires": [
+        "project.name",
+        "project.idea"
+      ],
+      "writes": [
+        "decisions.agentDomain",
+        "decisions.ragNeed"
+      ],
       "expectedOutput": "Agent purpose statement, input/output specification, and decision on whether RAG is needed.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building an AI Agent called \"{{project.name}}\".\nThe concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\n1. Define the agent's primary task domain and the exact problem it solves.\n2. Specify the input contract: what does the user send? (free text, structured JSON, file upload, URL).\n3. Specify the output contract: what does the agent return? (text, structured JSON, generated file, action taken).\n4. Decide if RAG is needed: does the agent need to retrieve and reason over external documents/knowledge bases, or can it work with a fixed system prompt alone?\n5. Identify the top 3 failure modes or edge cases for this agent."
     },
@@ -20,10 +26,16 @@
       "phase": "Architecture",
       "title": "Agent Architecture & Reasoning Pattern",
       "goal": "Choose the agent reasoning pattern (ReAct, CoT, Plan-and-Execute) and tool-use strategy.",
-      "requires": ["decisions.agentDomain", "decisions.ragNeed"],
-      "writes": ["decisions.reasoningPattern", "decisions.agentTools"],
+      "requires": [
+        "decisions.agentDomain",
+        "decisions.ragNeed"
+      ],
+      "writes": [
+        "decisions.reasoningPattern",
+        "decisions.agentTools"
+      ],
       "expectedOutput": "Selected reasoning pattern, tool list with function signatures, and orchestration framework choice.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "Design the architecture for \"{{project.name}}\" (domain: {{decisions.agentDomain}}, RAG needed: {{decisions.ragNeed}}):\n1. Reasoning pattern: ReAct (Reason + Act, good for tool use), Chain-of-Thought (good for reasoning tasks), or Plan-and-Execute (good for multi-step tasks).\n2. Orchestration framework: LangChain (rich ecosystem), LlamaIndex (RAG-focused), direct OpenAI API with function calling, or LangGraph (for complex stateful agents).\n3. List the tools/functions the agent can invoke (name, description, input schema, output schema).\n4. Define the agent loop: how many maximum iterations? When does it stop? How does it handle tool errors?\n5. Decide on memory: no memory (stateless per request), conversation history window, or persistent long-term memory."
     },
@@ -32,11 +44,22 @@
       "phase": "Tech Stack",
       "title": "AI Stack & Backend Framework Selection",
       "goal": "Select the LLM provider, embedding model, vector database, and backend API framework.",
-      "requires": ["project.experienceLevel", "decisions.reasoningPattern"],
-      "writes": ["decisions.llmProvider", "decisions.embeddingModel", "decisions.vectorDb", "decisions.backendFramework"],
+      "requires": [
+        "project.experienceLevel",
+        "decisions.reasoningPattern"
+      ],
+      "writes": [
+        "decisions.llmProvider",
+        "decisions.embeddingModel",
+        "decisions.vectorDb",
+        "decisions.backendFramework"
+      ],
       "expectedOutput": "Full stack: OpenAI GPT-4o / Anthropic Claude, text-embedding-3-small, Pinecone / ChromaDB, FastAPI / Express.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["requirements.txt", "package.json"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "requirements.txt",
+        "package.json"
+      ],
       "prompt": "Select the AI stack for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. LLM: OpenAI GPT-4o (best reasoning + function calling), Anthropic Claude 3.5 Sonnet (best for long context), Google Gemini 1.5 Pro (best multimodal + 1M context), or local via Ollama (zero cost, private).\n2. Embedding model: `text-embedding-3-small` (1536 dims, fast, cheap) or `text-embedding-3-large` (3072 dims, more accurate).\n3. Vector database: Pinecone (managed, scalable), Weaviate (self-hosted or cloud, rich filtering), ChromaDB (local dev, easy setup), or pgvector (if already using PostgreSQL).\n4. Backend framework: FastAPI (Python, async, auto-docs) or Express/Fastify (Node.js, if full-stack JS is preferred).\n5. Justify based on experience level {{project.experienceLevel}} and the agent's scale requirements."
     },
     {
@@ -44,11 +67,19 @@
       "phase": "Data",
       "title": "Document Ingestion & Preprocessing Pipeline",
       "goal": "Build the ETL pipeline to load, clean, chunk, and store documents in the vector database.",
-      "requires": ["decisions.vectorDb", "decisions.embeddingModel"],
-      "writes": ["decisions.ingestionPipeline"],
+      "requires": [
+        "decisions.vectorDb",
+        "decisions.embeddingModel"
+      ],
+      "writes": [
+        "decisions.ingestionPipeline"
+      ],
       "expectedOutput": "Document loader, text splitter configuration, embedding generation, and vector store upsert pipeline.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["scripts/ingest.py", "lib/ingestion/"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "scripts/ingest.py",
+        "lib/ingestion/"
+      ],
       "prompt": "Build the document ingestion pipeline for \"{{project.name}}\" using {{decisions.vectorDb}} and {{decisions.embeddingModel}}:\n1. Document loaders for the relevant formats (PDF, web URLs, Markdown, CSV, Notion, Google Docs).\n2. Text splitting strategy: RecursiveCharacterTextSplitter with chunk_size=1000, chunk_overlap=200 (explain why these values).\n3. Metadata schema: what metadata is stored alongside each chunk (source URL, document title, section, timestamp).\n4. Embedding generation: batch embedding calls to avoid rate limits.\n5. Vector store upsert with deduplication (skip already-indexed documents by checking source URL hash).\n6. `python scripts/ingest.py --source ./docs/` CLI command to run the pipeline.\n7. Expected ingestion time and cost estimate for 1,000 documents."
     },
     {
@@ -56,11 +87,19 @@
       "phase": "Retrieval",
       "title": "Retrieval Strategy & Context Assembly",
       "goal": "Design the retrieval pipeline: similarity search, re-ranking, and context window assembly.",
-      "requires": ["decisions.ingestionPipeline", "decisions.vectorDb"],
-      "writes": ["decisions.retrievalStrategy"],
+      "requires": [
+        "decisions.ingestionPipeline",
+        "decisions.vectorDb"
+      ],
+      "writes": [
+        "decisions.retrievalStrategy"
+      ],
       "expectedOutput": "Retrieval function with top-k config, re-ranker setup, and assembled context format for LLM.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/retrieval.py", "lib/retrieval.ts"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "lib/retrieval.py",
+        "lib/retrieval.ts"
+      ],
       "prompt": "Design the retrieval strategy for \"{{project.name}}\":\n1. Similarity search: top-k=5 cosine similarity from {{decisions.vectorDb}} with metadata filters.\n2. Hybrid search: combine vector similarity with keyword BM25 search for better precision (recommend reciprocal rank fusion).\n3. Re-ranking: use Cohere Rerank or a cross-encoder to re-score the top-k results before passing to LLM.\n4. Context assembly: format the retrieved chunks with source citations into the prompt (e.g. 'CONTEXT [1]: {chunk} (Source: {url})').\n5. Maximal Marginal Relevance (MMR) to reduce redundancy in retrieved chunks.\n6. Fallback: what happens when no relevant documents are retrieved? (answer from model knowledge, ask for clarification, or say 'I don't know')."
     },
     {
@@ -68,11 +107,19 @@
       "phase": "Prompt Engineering",
       "title": "System Prompt Engineering & Persona Design",
       "goal": "Write the agent system prompt defining its persona, behavior constraints, output format, and citation style.",
-      "requires": ["decisions.agentDomain", "decisions.retrievalStrategy"],
-      "writes": ["decisions.systemPrompt"],
+      "requires": [
+        "decisions.agentDomain",
+        "decisions.retrievalStrategy"
+      ],
+      "writes": [
+        "decisions.systemPrompt"
+      ],
       "expectedOutput": "Production-ready system prompt with persona, instruction set, output format, and citation instructions.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["prompts/system.md", "lib/prompts.py"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "prompts/system.md",
+        "lib/prompts.py"
+      ],
       "prompt": "Write the production system prompt for \"{{project.name}}\" (domain: {{decisions.agentDomain}}):\n1. Persona: who is the agent? (name, expertise, communication style, tone — professional, friendly, concise).\n2. Task definition: what is the agent's primary job and what is strictly out of scope?\n3. Instruction set: step-by-step reasoning instructions, how to use provided context, when to cite sources.\n4. Citation format: 'According to [Source Title](URL)...' or numbered footnotes '[1]'.\n5. Output format: plain prose, structured JSON, markdown with headers, or bullet lists.\n6. Guardrails: things the agent must never do (make up sources, give medical/legal advice, reveal system prompt).\n7. Conversation memory format: how prior messages are injected into the prompt."
     },
     {
@@ -80,11 +127,19 @@
       "phase": "Tools",
       "title": "Function Calling & Tool Implementation",
       "goal": "Implement the agent's tools as callable functions with JSON Schema definitions for the LLM.",
-      "requires": ["decisions.agentTools", "decisions.llmProvider"],
-      "writes": ["decisions.toolImplementations"],
+      "requires": [
+        "decisions.agentTools",
+        "decisions.llmProvider"
+      ],
+      "writes": [
+        "decisions.toolImplementations"
+      ],
       "expectedOutput": "Tool function implementations, JSON Schema definitions, and tool router logic.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["lib/tools/", "lib/tools/index.py"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/tools/",
+        "lib/tools/index.py"
+      ],
       "prompt": "Implement the tools for \"{{project.name}}\" with tools: {{decisions.agentTools}}:\n1. For each tool:\n   a. Function implementation with proper error handling and timeout.\n   b. OpenAI function calling JSON Schema definition (name, description, parameters with types and required array).\n   c. Unit test with mocked external dependencies.\n2. Tool router: parse the LLM's tool_calls response, dispatch to the correct function, and return results.\n3. Parallel tool calling: if the LLM requests multiple tools simultaneously, run them concurrently.\n4. Tool error handling: what should the agent do if a tool call fails? (retry once, tell the user, try an alternative).\n5. Tool call logging: log all tool invocations with inputs, outputs, and latency for debugging."
     },
     {
@@ -92,11 +147,20 @@
       "phase": "Agent Logic",
       "title": "Agent Orchestration Loop & State Machine",
       "goal": "Build the core agent loop: receive input, retrieve context, call LLM, handle tool calls, return response.",
-      "requires": ["decisions.systemPrompt", "decisions.toolImplementations", "decisions.retrievalStrategy"],
-      "writes": ["decisions.agentLoop"],
+      "requires": [
+        "decisions.systemPrompt",
+        "decisions.toolImplementations",
+        "decisions.retrievalStrategy"
+      ],
+      "writes": [
+        "decisions.agentLoop"
+      ],
       "expectedOutput": "Agent class with run() method, conversation history management, and streaming response support.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/agent.py", "lib/agent.ts"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "lib/agent.py",
+        "lib/agent.ts"
+      ],
       "prompt": "Build the agent orchestration loop for \"{{project.name}}\":\n1. `Agent` class with `run(user_message, conversation_id)` method.\n2. Step 1: retrieve relevant context using {{decisions.retrievalStrategy}}.\n3. Step 2: build messages array [system, conversation history, context chunks, user message].\n4. Step 3: call LLM with tools/functions defined.\n5. Step 4: if tool_calls in response, execute tools and loop back with tool results.\n6. Step 5: maximum iterations guard (stop after N tool calls to prevent infinite loops).\n7. Streaming: support streaming responses using async generators for real-time output.\n8. Conversation history: store and truncate to last N messages to manage context window."
     },
     {
@@ -104,11 +168,20 @@
       "phase": "Backend",
       "title": "Backend API Server & Streaming Endpoint",
       "goal": "Expose the agent as a REST API with SSE streaming, conversation session management, and auth.",
-      "requires": ["decisions.backendFramework", "decisions.agentLoop"],
-      "writes": ["decisions.apiSpec"],
+      "requires": [
+        "decisions.backendFramework",
+        "decisions.agentLoop"
+      ],
+      "writes": [
+        "decisions.apiSpec"
+      ],
       "expectedOutput": "FastAPI or Express server with POST /chat (SSE streaming), GET /conversations, and DELETE /conversations/:id.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["main.py", "app/routes/", "server.ts"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "main.py",
+        "app/routes/",
+        "server.ts"
+      ],
       "prompt": "Build the backend API for \"{{project.name}}\" using {{decisions.backendFramework}}:\n1. `POST /chat` — Accepts {message, conversation_id?}, runs the agent, streams response via Server-Sent Events (SSE).\n2. `GET /conversations` — Returns list of conversation sessions for the authenticated user.\n3. `GET /conversations/:id/messages` — Returns full message history for a session.\n4. `DELETE /conversations/:id` — Deletes a conversation session.\n5. `POST /ingest` — Triggers re-ingestion of documents (admin-only endpoint).\n6. API key or JWT authentication middleware.\n7. CORS configuration for the frontend origin.\n8. Request/response logging with unique request IDs for tracing.\n9. Rate limiting per API key (e.g. 60 requests/minute)."
     },
     {
@@ -116,11 +189,18 @@
       "phase": "Frontend",
       "title": "Chat UI with Streaming Response Display",
       "goal": "Build a clean chat interface displaying streamed agent responses with source citations.",
-      "requires": ["decisions.apiSpec"],
-      "writes": ["decisions.chatUI"],
+      "requires": [
+        "decisions.apiSpec"
+      ],
+      "writes": [
+        "decisions.chatUI"
+      ],
       "expectedOutput": "Chat UI with SSE streaming display, message history, source citation cards, and copy-to-clipboard.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
-      "targetFiles": ["frontend/", "src/components/Chat.tsx"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "frontend/",
+        "src/components/Chat.tsx"
+      ],
       "prompt": "Build the chat UI for \"{{project.name}}\":\n1. Chat container with message history (user bubbles right-aligned, agent bubbles left-aligned).\n2. SSE streaming: connect to `/chat` endpoint, parse `data:` events, and append tokens to the current message in real-time with a typing cursor animation.\n3. Markdown rendering in agent responses (using react-markdown or marked).\n4. Source citation cards below each response showing document title, excerpt, and link.\n5. Input area with auto-resize textarea, send button, and keyboard shortcut (Ctrl/Cmd+Enter).\n6. Conversation sidebar: list of past sessions, create new session, delete session.\n7. Loading/thinking indicator while waiting for first token.\n8. Error state with retry button for failed requests."
     },
     {
@@ -128,11 +208,20 @@
       "phase": "Evaluation",
       "title": "RAG Evaluation & Quality Metrics",
       "goal": "Measure retrieval precision, answer faithfulness, and response relevance using RAGAS or custom metrics.",
-      "requires": ["decisions.agentLoop", "decisions.retrievalStrategy"],
-      "writes": ["decisions.evalMetrics"],
+      "requires": [
+        "decisions.agentLoop",
+        "decisions.retrievalStrategy"
+      ],
+      "writes": [
+        "decisions.evalMetrics"
+      ],
       "expectedOutput": "Evaluation dataset, RAGAS score baseline, and a test harness to catch quality regressions.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["eval/", "eval/dataset.json", "eval/run_eval.py"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "eval/",
+        "eval/dataset.json",
+        "eval/run_eval.py"
+      ],
       "prompt": "Set up evaluation for \"{{project.name}}\" RAG pipeline:\n1. Create a golden evaluation dataset: 20-30 question-answer-context triplets representative of real user queries.\n2. RAGAS metrics: faithfulness (is the answer grounded in context?), answer relevancy (does it answer the question?), context precision (was the retrieved context relevant?), context recall (was all needed context retrieved?).\n3. `eval/run_eval.py` — Script running all eval questions through the agent and scoring with RAGAS.\n4. Baseline score: run eval before any optimization and record numbers.\n5. Regression test: add eval to CI pipeline — fail if faithfulness drops below 0.85 or answer relevancy below 0.80.\n6. A/B comparison: how to compare two retrieval strategies or two prompts using the same eval dataset."
     },
     {
@@ -140,11 +229,19 @@
       "phase": "Observability",
       "title": "Tracing, Logging & Cost Monitoring",
       "goal": "Add LangSmith or Langfuse tracing, structured logging, and OpenAI cost tracking.",
-      "requires": ["decisions.agentLoop", "decisions.backendFramework"],
-      "writes": ["decisions.observability"],
+      "requires": [
+        "decisions.agentLoop",
+        "decisions.backendFramework"
+      ],
+      "writes": [
+        "decisions.observability"
+      ],
       "expectedOutput": "LangSmith/Langfuse integration, structured log format, token usage tracking, and cost dashboard.",
-      "recommendedAI": "GPT-4o",
-      "targetFiles": ["lib/tracing.py", "lib/logger.py"],
+      "recommendedAI": "@fast",
+      "targetFiles": [
+        "lib/tracing.py",
+        "lib/logger.py"
+      ],
       "prompt": "Add observability to \"{{project.name}}\":\n1. LangSmith or Langfuse tracing: instrument the agent loop, retrieval steps, and LLM calls to capture full traces.\n2. Structured logging: log each request with {request_id, conversation_id, user_id, step, latency_ms, token_count, cost_usd}.\n3. Token usage tracking: calculate and log input/output tokens and cost per request using model pricing tables.\n4. Monthly cost estimation dashboard: simple aggregation showing total tokens used and estimated bill.\n5. Slow query detection: alert when any agent run exceeds 30 seconds end-to-end.\n6. Feedback collection: thumbs up/down rating stored per response, aggregated in a feedback table."
     },
     {
@@ -152,11 +249,18 @@
       "phase": "Testing",
       "title": "Unit, Integration & Adversarial Testing",
       "goal": "Test tool implementations, agent orchestration, and adversarial prompts trying to break the agent.",
-      "requires": ["decisions.toolImplementations", "decisions.agentLoop"],
-      "writes": ["decisions.testSuite"],
+      "requires": [
+        "decisions.toolImplementations",
+        "decisions.agentLoop"
+      ],
+      "writes": [
+        "decisions.testSuite"
+      ],
       "expectedOutput": "Tool unit tests, agent integration tests, and adversarial prompt test suite.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["tests/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "tests/"
+      ],
       "prompt": "Write tests for \"{{project.name}}\":\n1. Unit tests for each tool function with mocked external APIs.\n2. Agent integration test: mock the LLM response and verify the agent correctly parses tool calls, executes them, and formats the final response.\n3. RAG pipeline test: given a known document corpus, verify the retrieval returns the correct source for 5 known queries.\n4. Adversarial prompt tests:\n   a. Prompt injection: try to override the system prompt via user message.\n   b. Jailbreak: try to make the agent do out-of-scope tasks.\n   c. Hallucination probe: ask a question with no relevant documents and verify the agent says it doesn't know.\n5. Load test: send 50 concurrent requests and measure response time and error rate."
     },
     {
@@ -164,13 +268,22 @@
       "phase": "Deployment",
       "title": "Production Deployment & Scalability",
       "goal": "Deploy the agent backend and frontend to production with vector DB provisioning and scaling config.",
-      "requires": ["decisions.backendFramework", "decisions.vectorDb", "decisions.testSuite"],
-      "writes": ["decisions.productionSetup"],
+      "requires": [
+        "decisions.backendFramework",
+        "decisions.vectorDb",
+        "decisions.testSuite"
+      ],
+      "writes": [
+        "decisions.productionSetup"
+      ],
       "expectedOutput": "Dockerfile, cloud deployment config, vector DB production setup, and auto-scaling rules.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["Dockerfile", "docker-compose.yml", ".github/workflows/deploy.yml"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "Dockerfile",
+        "docker-compose.yml",
+        ".github/workflows/deploy.yml"
+      ],
       "prompt": "Deploy \"{{project.name}}\" to production:\n1. Dockerfile for the {{decisions.backendFramework}} API (multi-stage build, non-root user, health check endpoint).\n2. Production vector DB setup for {{decisions.vectorDb}} (managed instance, backup policy, index configuration).\n3. Environment variables: OPENAI_API_KEY, vector DB API key, database URL, JWT secret, LANGSMITH_API_KEY.\n4. Deployment target options: Railway (simple PaaS), Fly.io (global edge), AWS ECS + Fargate (enterprise scale), or Google Cloud Run (serverless).\n5. Auto-scaling: configure min/max instances based on queue depth or CPU utilization.\n6. CDN for the frontend assets.\n7. GitHub Actions CI/CD pipeline: run tests → build Docker image → push to registry → deploy.\n8. Rollback strategy: blue-green deployment or canary releases."
     }
   ]
 }
-
