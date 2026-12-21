@@ -1,0 +1,184 @@
+{
+  "id": "rust-axum-api",
+  "type": "rust-axum-api",
+  "title": "Production Rust Axum API",
+  "description": "End-to-end workflow for designing, building, testing, and deploying a production-grade Rust REST API with Axum, Tokio, SQLx, PostgreSQL, typed error handling, tracing, and containerized deployment.",
+  "stepCount": 12,
+  "steps": [
+    {
+      "id": "step-01-api-scope",
+      "phase": "Discovery",
+      "title": "API Scope, Resources & Consumers",
+      "goal": "Identify core resources, API consumers, and non-negotiable requirements for the Rust backend service.",
+      "requires": ["project.name", "project.idea", "project.experienceLevel"],
+      "writes": ["decisions.coreResources", "decisions.apiConsumers", "decisions.apiRequirements"],
+      "expectedOutput": "A list of core resources/entities, consumer profiles, and prioritized V1 API capabilities.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": [],
+      "prompt": "I am building a Rust REST API called \"{{project.name}}\".\nThe project concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\nAct as a Senior Rust Backend Architect and define the API domain:\n1. Identify the core resources/entities the API manages (for example users, orders, items).\n2. Define the consumer profiles (web app, mobile app, third-party integrations, internal services).\n3. List the non-negotiable MVP capabilities and requirements for V1."
+    },
+    {
+      "id": "step-02-cargo-workspace",
+      "phase": "Architecture",
+      "title": "Cargo Workspace, Crate Layout & Dependencies",
+      "goal": "Define the Cargo workspace or crate layout and select the async runtime, web framework, database driver, and supporting crates.",
+      "requires": ["decisions.coreResources", "decisions.apiRequirements", "project.name"],
+      "writes": ["decisions.workspaceLayout", "decisions.techStack"],
+      "expectedOutput": "Cargo workspace layout (or single crate modules), Cargo.toml dependencies, and selected crates for HTTP, database, serialization, errors, and tracing.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["Cargo.toml", "src/main.rs", "crates/"],
+      "prompt": "Design the Rust project structure for \"{{project.name}}\".\nThe core resources are: {{decisions.coreResources}}.\nThe core requirements are: {{decisions.apiRequirements}}.\n\nAct as a Rust Engineer setting up a production Axum service:\n1. Recommend a Cargo workspace layout (for example crates/api, crates/domain, crates/db) or explain when a single crate with modules is enough, and what each binary or library target contains.\n2. Recommend the core crates: tokio, axum, tower and tower-http, serde, sqlx with the PostgreSQL and runtime features, tracing, thiserror, and config loading. List the exact Cargo.toml dependencies and feature flags.\n3. Set the Rust edition, rust-toolchain.toml, workspace lint settings, and Cargo profiles for release builds.\n4. Explain which crates are avoided to keep compile times and binary size under control."
+    },
+    {
+      "id": "step-03-config-tracing",
+      "phase": "Configuration",
+      "title": "Configuration & Structured Tracing",
+      "goal": "Load validated configuration from environment variables and set up structured tracing with request correlation.",
+      "requires": ["decisions.workspaceLayout", "decisions.techStack", "project.name"],
+      "writes": ["decisions.configuration", "decisions.tracingSetup"],
+      "expectedOutput": "Typed configuration loader with validation, .env.example, and tracing subscriber configuration for JSON logs and request spans.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": [".env.example", "src/config.rs", "src/telemetry.rs"],
+      "prompt": "Set up configuration and tracing for \"{{project.name}}\".\nWorkspace layout: {{decisions.workspaceLayout}}.\nTech stack: {{decisions.techStack}}.\n\n1. Define a typed configuration struct loaded from environment variables (using config, envy, or figment) with validation and sensible local-development defaults for non-secret values.\n2. Provide a .env.example covering the database URL, bind address, log filter, and authentication secrets, without real credentials.\n3. Set up tracing and tracing-subscriber with EnvFilter: JSON output in production, readable output locally, and request spans carrying request ID, method, path, and latency.\n4. Show how configuration and the tracing subscriber are initialized in main and shared with handlers and middleware."
+    },
+    {
+      "id": "step-04-database-migrations",
+      "phase": "Database",
+      "title": "PostgreSQL Schema & SQLx Migrations",
+      "goal": "Design the PostgreSQL schema, constraints, indexes, and versioned SQLx migration files for the core resources.",
+      "requires": ["decisions.coreResources", "decisions.techStack", "project.name"],
+      "writes": ["decisions.schemaDesign", "decisions.migrationStrategy"],
+      "expectedOutput": "SQLx migration files, table definitions with constraints and indexes, and the sqlx CLI and offline query workflow.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["migrations/", "migrations/0001_init.sql", ".sqlx/"],
+      "prompt": "Design the PostgreSQL database schema for \"{{project.name}}\" covering: {{decisions.coreResources}}.\nUse the SQLx tooling from this stack: {{decisions.techStack}}.\n\n1. Define tables, primary keys, foreign keys, unique constraints, timestamps, and indexes for frequent queries.\n2. Write the initial migration as SQLx migration files (sqlx migrate add) that can be applied with sqlx migrate run or embedded in the binary with sqlx::migrate!.\n3. Explain the compile-time checked query workflow with SQLx macros and cargo sqlx prepare, and why the .sqlx offline data directory is committed for CI builds without a database.\n4. Include seed data or a repeatable seeding command for local testing."
+    },
+    {
+      "id": "step-05-repository-layer",
+      "phase": "Database",
+      "title": "SQLx Pool & Repository Layer",
+      "goal": "Implement a database layer with connection pooling, typed rows, transactions, and domain error mapping.",
+      "requires": ["decisions.schemaDesign", "decisions.migrationStrategy", "decisions.techStack", "project.name"],
+      "writes": ["decisions.repositoryLayer"],
+      "expectedOutput": "PgPool setup, repository traits and PostgreSQL implementations, transaction helpers, and mapping from sqlx errors to domain errors.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["src/db.rs", "src/repository/", "src/repository/postgres/"],
+      "prompt": "Implement the data access layer for \"{{project.name}}\" against this schema: {{decisions.schemaDesign}}.\nMigrations: {{decisions.migrationStrategy}}.\nTech stack: {{decisions.techStack}}.\n\n1. Configure sqlx::postgres::PgPoolOptions with max connections, acquire timeout, and connection health checks.\n2. Define repository traits for the core resources using async Rust (native async traits or async-trait) next to the services that consume them.\n3. Implement PostgreSQL queries with sqlx macros (query!, query_as!, query_scalar!) or runtime queries with explicit binds, using typed structs that derive FromRow.\n4. Provide a transaction helper that begins a transaction, passes it to repository methods, and commits or rolls back explicitly.\n5. Map sqlx::Error variants to domain errors (not found, conflict, invalid input) without leaking SQL details to callers."
+    },
+    {
+      "id": "step-06-api-contracts",
+      "phase": "Design",
+      "title": "REST API Contracts & Typed Error Envelope",
+      "goal": "Define routes, request and response DTOs, validation rules, pagination, and a consistent JSON error envelope.",
+      "requires": ["decisions.coreResources", "decisions.schemaDesign", "decisions.apiConsumers"],
+      "writes": ["decisions.endpointList", "decisions.errorContract"],
+      "expectedOutput": "Endpoint table, serde DTOs with validation, pagination conventions, error envelope, and an OpenAPI specification outline.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["docs/openapi.yaml", "src/api/"],
+      "prompt": "Design the REST API contract for \"{{project.name}}\".\nResources: {{decisions.coreResources}}.\nSchema: {{decisions.schemaDesign}}.\nConsumers: {{decisions.apiConsumers}}.\n\n1. Produce an endpoint table with method, path, authentication requirement, query parameters, request body, and success/error status codes.\n2. Define request and response DTO structs with serde and a validation crate such as validator or garde, keeping database models separate from API types.\n3. Define a consistent JSON error envelope (for example {\"error\": {\"code\": \"...\", \"message\": \"...\", \"details\": [...]}}) and list every error code the API returns.\n4. Choose cursor-based or limit/offset pagination for collection routes and show the response envelope.\n5. Summarize the endpoints for an OpenAPI 3.1 specification in docs/openapi.yaml."
+    },
+    {
+      "id": "step-07-axum-router",
+      "phase": "HTTP",
+      "title": "Axum Router, Extractors & Handlers",
+      "goal": "Implement the Axum application state, versioned router, extractors, handlers, and shared tower middleware layers.",
+      "requires": [
+        "decisions.endpointList",
+        "decisions.errorContract",
+        "decisions.repositoryLayer",
+        "decisions.configuration",
+        "decisions.tracingSetup"
+      ],
+      "writes": ["decisions.httpHandlers"],
+      "expectedOutput": "AppState and router setup, handler functions per resource, custom extractors, rejection mapping, giftwrap-free layer stack, and health endpoints.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["src/main.rs", "src/api/router.rs", "src/api/handlers/", "src/api/middleware/"],
+      "prompt": "Implement the HTTP layer for \"{{project.name}}\" with Axum.\nEndpoints: {{decisions.endpointList}}.\nError envelope: {{decisions.errorContract}}.\nRepositories: {{decisions.repositoryLayer}}.\nConfiguration: {{decisions.configuration}}.\nTracing: {{decisions.tracingSetup}}.\n\n1. Define a cloneable AppState holding the PgPool, configuration, and services, and build the Router with .with_state(state) and versioned nested routes such as /v1.\n2. Write handler functions that extract typed inputs (State, Path, Query, Json) and return Result<Json<T>, AppError>, mapping extractor rejections to the documented error envelope.\n3. Stack tower and tower-http layers: TraceLayer for request spans, RequestIdLayer and PropagateRequestIdLayer, CorsLayer with an allowlist, TimeoutLayer, and RequestBodyLimitLayer.\n4. Add graceful shutdown on SIGINT/SIGTERM and separate /health (liveness) and /ready (readiness) endpoints.\n5. Never return raw internal errors, panics, or database messages to clients."
+    },
+    {
+      "id": "step-08-errors-auth-middleware",
+      "phase": "Security",
+      "title": "Typed Error Handling & Auth Middleware",
+      "goal": "Implement a typed application error with IntoResponse, plus secure password storage, token verification, and reusable authorization middleware and extractors.",
+      "requires": [
+        "decisions.endpointList",
+        "decisions.httpHandlers",
+        "decisions.errorContract",
+        "decisions.schemaDesign"
+      ],
+      "writes": ["decisions.authImplementation"],
+      "expectedOutput": "AppError enum implementing IntoResponse, register and login handlers, Argon2 password hashing, JWT verification, AuthUser extractor, role checks, and rate limiting.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["src/error.rs", "src/auth/", "src/api/middleware/auth.rs", "src/api/handlers/auth.rs"],
+      "prompt": "Implement typed error handling and authentication for \"{{project.name}}\".\nEndpoints: {{decisions.endpointList}}.\nHTTP layer: {{decisions.httpHandlers}}.\nError envelope: {{decisions.errorContract}}.\nSchema: {{decisions.schemaDesign}}.\n\n1. Define an AppError enum with thiserror variants for validation, unauthorized, forbidden, not found, conflict, and internal errors. Implement IntoResponse once so every handler returns the documented error envelope, and implement From conversions for sqlx and validation errors that log internal details and hide them from clients.\n2. Add registration and login handlers with Argon2 password hashing and constant-time verification.\n3. Issue short-lived signed JWTs (jsonwebtoken) or secure session cookies and define refresh or expiry behavior.\n4. Implement an AuthUser extractor via FromRequestParts that validates the bearer token, returns unauthorized errors through AppError, and inserts the user identity into request extensions. Add role or permission checks for protected routes.\n5. Add tower middleware for security headers and rate limiting on auth endpoints (for example tower-governor)."
+    },
+    {
+      "id": "step-09-unit-tests",
+      "phase": "Testing",
+      "title": "Unit Tests & Router Tests with tower::ServiceExt",
+      "goal": "Write fast, isolated unit tests for services, error mapping, extractors, and handlers without a live network or database.",
+      "requires": [
+        "decisions.repositoryLayer",
+        "decisions.httpHandlers",
+        "decisions.authImplementation",
+        "decisions.errorContract"
+      ],
+      "writes": ["decisions.unitTests"],
+      "expectedOutput": "Unit tests with fakes for repository traits, tower::ServiceExt::oneshot router tests, error envelope assertions, and cargo test command.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["src/service/service_test.rs", "src/api/handlers/handlers_test.rs", "src/error.rs"],
+      "prompt": "Write unit tests for \"{{project.name}}\".\nRepository layer: {{decisions.repositoryLayer}}.\nHTTP handlers: {{decisions.httpHandlers}}.\nAuth implementation: {{decisions.authImplementation}}.\nError envelope: {{decisions.errorContract}}.\n\n1. Use #[cfg(test)] modules and #[tokio::test] for async tests. Keep tests deterministic and free of external services.\n2. Test services with hand-written fake repository implementations (or mockall) of the repository traits.\n3. Test the Axum Router without binding a port using tower::ServiceExt::oneshot with Request bodies, covering success, validation errors, unauthorized requests, and not-found responses against the documented error envelope.\n4. Show the cargo test, cargo clippy --all-targets --all-features -- -D warnings, and cargo fmt --check commands, plus the coverage tooling and minimum coverage target."
+    },
+    {
+      "id": "step-10-integration-tests",
+      "phase": "Testing",
+      "title": "Integration Tests with PostgreSQL",
+      "goal": "Add end-to-end integration tests against a real PostgreSQL instance with migrations applied per test run.",
+      "requires": [
+        "decisions.httpHandlers",
+        "decisions.authImplementation",
+        "decisions.migrationStrategy",
+        "decisions.configuration"
+      ],
+      "writes": ["decisions.integrationTests"],
+      "expectedOutput": "Integration tests under tests/ with a disposable PostgreSQL database, sqlx migrations, oneshot router requests, and Makefile or script targets.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["tests/integration_test.rs", "tests/common/mod.rs", "Makefile"],
+      "prompt": "Add integration tests for \"{{project.name}}\".\nHTTP layer: {{decisions.httpHandlers}}.\nAuth implementation: {{decisions.authImplementation}}.\nMigrations: {{decisions.migrationStrategy}}.\nConfiguration: {{decisions.configuration}}.\n\n1. Recommend the approach: a PostgreSQL service in docker compose or CI service containers, or sqlx::test fixtures, using an environment variable so unit tests stay fast.\n2. Apply the SQLx migrations to a fresh test database before the suite and isolate or clean data afterwards.\n3. Write end-to-end cases using the Axum Router with oneshot (or a spawned test server) covering registration, login, authenticated CRUD flows for the core resources, and unauthorized access.\n4. Provide Makefile or cargo alias targets that run unit and integration tests separately and together, plus clippy and formatting checks."
+    },
+    {
+      "id": "step-11-dockerfile",
+      "phase": "Deployment",
+      "title": "Multi-Stage Dockerfile & Local Compose Workflow",
+      "goal": "Build a small, secure container image for the Rust API with cached dependency builds and a local Compose stack.",
+      "requires": [
+        "decisions.workspaceLayout",
+        "decisions.configuration",
+        "decisions.techStack",
+        "decisions.migrationStrategy"
+      ],
+      "writes": ["decisions.containerImage"],
+      "expectedOutput": "Multi-stage Dockerfile using cargo-chef layer caching, release binary in a minimal non-root runtime image, .dockerignore, healthcheck, and docker-compose.yml with PostgreSQL.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["Dockerfile", ".dockerignore", "docker-compose.yml"],
+      "prompt": "Containerize \"{{project.name}}\" for production.\nWorkspace layout: {{decisions.workspaceLayout}}.\nConfiguration: {{decisions.configuration}}.\nTech stack: {{decisions.techStack}}.\nMigrations: {{decisions.migrationStrategy}}.\n\n1. Write a multi-stage Dockerfile using cargo-chef (or an equivalent dependency caching strategy) to cache crate compilation, then build the release binary with cargo build --release --locked and copy only the binary and required runtime certificates into a minimal runtime image (debian slim or distroless) running as a non-root user.\n2. Add a .dockerignore, expose the HTTP port, and define a HEALTHCHECK against /health.\n3. Provide a docker-compose.yml that runs the API together with PostgreSQL for local development using the environment variables from the configuration step, and show how migrations run before the API starts.\n4. Show the docker build, docker run, and compose commands, and explain image size, layer caching, and security choices."
+    },
+    {
+      "id": "step-12-production-deployment",
+      "phase": "Deployment",
+      "title": "Production Deployment & Observability",
+      "goal": "Deploy the Rust API with health checks, tracing export, metrics, and rollback-friendly release steps.",
+      "requires": [
+        "decisions.containerImage",
+        "decisions.configuration",
+        "decisions.tracingSetup",
+        "decisions.httpHandlers"
+      ],
+      "writes": ["decisions.deployedApiUrl", "decisions.observabilitySetup"],
+      "expectedOutput": "Deployment manifest or platform configuration, metrics endpoint, OpenTelemetry or tracing export guidance, readiness checks, and documented release and rollback steps.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["deploy/", "render.yaml", "docs/runbook.md"],
+      "prompt": "Deploy \"{{project.name}}\" to production.\nContainer image: {{decisions.containerImage}}.\nConfiguration: {{decisions.configuration}}.\nTracing: {{decisions.tracingSetup}}.\nHTTP layer: {{decisions.httpHandlers}}.\n\n1. Recommend a hosting target (for example Fly.io, Render, Railway, or Kubernetes) and provide the matching deployment manifest or platform configuration.\n2. List production environment variables and secret handling, and verify database migrations run as a separate release step before the new binary starts.\n3. Expose Prometheus-compatible metrics (for example with metrics-exporter-prometheus or axum-prometheus) covering request count, latency histograms, and connection pool gauges, and make the readiness check verify database connectivity.\n4. Optionally wire tracing-opentelemetry with an OTLP exporter while keeping JSON logs as the fallback.\n5. Document release, rollback, and roll-forward procedures using the container image tag, plus a short production readiness checklist covering timeouts, resource limits, graceful shutdown, backups, and alerting."
+    }
+  ]
+}
