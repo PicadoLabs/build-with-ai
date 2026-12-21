@@ -422,21 +422,11 @@ async function runAutonomousStep({ state, context, totalSteps, currentStepNum, r
   }
 
   let response = await callModel(null);
-
-  // Snapshot state.json + context.json BEFORE this step's files, decisions
-  // and advance are recorded, so `npx build-with-ai undo` can roll back
-  // steps completed via `next --run` too (#182). Mirrors `done` and the MCP
-  // complete_step tool; taken only once the AI response arrived, so a
-  // failed request leaves no snapshot for a step that never completed.
-  saveSnapshot(currentStepNum);
-
-  // 1. File blocks → preview (with --review) → safe write.
-  // targetFiles lets the parser accept extension-less declared targets
-  // (e.g. Dockerfile) while still rejecting language-tagged fences (#134).
   const cwd = process.cwd();
   let plan;
   let apply = true;
   let result;
+  let snapshotSaved = false;
   for (let attempt = 0; ; attempt++) {
     plan = planStepResponse(cwd, response, targetFiles);
     // Blocks without a closing fence are truncated: warn and never write
@@ -469,13 +459,19 @@ async function runAutonomousStep({ state, context, totalSteps, currentStepNum, r
       }
       if (!apply) {
         console.log(pc.dim('File changes discarded.'));
+        return;
       }
     }
 
-    // No verification requested, or the review rejected the changes:
-    // finalize exactly like `next --run` always has (decisions, history,
-    // advance) and stop.
-    if (!verifyCommand || !apply) {
+    // Save the pre-step state once, after review approval and before
+    // any files are written. Retain it for verification rollback (#182).
+    if (!snapshotSaved) {
+      saveSnapshot(currentStepNum);
+      snapshotSaved = true;
+    }
+
+    // Without verification, apply and finalize the response immediately.
+    if (!verifyCommand) {
       result = applyStepResponse({
         cwd,
         state,
