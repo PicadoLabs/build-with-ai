@@ -434,6 +434,9 @@ async function runAutonomousStep({ state, context, totalSteps, currentStepNum, r
     for (const truncatedPath of plan.truncated) {
       logger.warn(`Skipping truncated file block "${truncatedPath}" (missing closing fence) — not written.`);
     }
+    for (const warning of plan.slopWarnings) {
+      logger.warn(`Possible slop marker (${warning.marker}) in "${warning.path}:${warning.line}": ${warning.snippet}`);
+    }
     if (plan.blocks.length === 0) {
       logger.warn('The AI response contained no file blocks.');
     } else {
@@ -1075,6 +1078,19 @@ program
     }
 
     if (clipboardText) {
+      try {
+        const { parseFileBlocks } = require('../lib/aiClient');
+        const { detectSlopMarkers } = require('../lib/stepRunner');
+        const targetFiles = Array.isArray(currentStep?.targetFiles) ? currentStep.targetFiles : undefined;
+        const slopWarnings = detectSlopMarkers(parseFileBlocks(clipboardText, targetFiles));
+        for (const warning of slopWarnings) {
+          logger.warn(
+            `Possible slop marker (${warning.marker}) in "${warning.path}:${warning.line}": ${warning.snippet}`
+          );
+        }
+      } catch {
+        // Slop marker warnings are advisory and must not break done --from-clipboard.
+      }
       const { found, missing } = parseDecisions(clipboardText, stepWrites);
       const extractedKeys = Object.keys(found);
 
