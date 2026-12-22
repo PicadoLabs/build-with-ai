@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const http = require('http');
-const { execSync } = require('child_process');
+const { execSync, spawnSync } = require('child_process');
 const {
   isInitialized,
   initState,
@@ -246,7 +246,6 @@ async function runTests() {
     fs.rmSync(historyDir, { recursive: true, force: true });
   }
 
-  const { spawnSync } = require('child_process');
   const failedE2E = spawnSync(
     process.execPath,
     [
@@ -2062,7 +2061,9 @@ async function runTests() {
       try {
         fs.symlinkSync(outsideTarget, path.join(rulesDir, 'AGENTS.md'), 'file');
         symlinkCreated = true;
-      } catch {}
+      } catch (error) {
+        console.log(`Skipping AGENTS.md symlink test: ${error.code || error.message}`);
+      }
       if (symlinkCreated) {
         assert.strictEqual(await runRulesExport(rulesDir), false, 'symlinked AGENTS.md must be rejected');
         assert.strictEqual(
@@ -2159,7 +2160,9 @@ async function runTests() {
       try {
         fs.symlinkSync(outsideFile, path.join(skillDir, 'SKILL.md'), 'file');
         symlinkCreated = true;
-      } catch {}
+      } catch (error) {
+        console.log(`Skipping SKILL.md symlink test: ${error.code || error.message}`);
+      }
       if (symlinkCreated) {
         assert.strictEqual(
           await runSkillExport(skillDir, { force: true }),
@@ -2196,7 +2199,7 @@ async function runTests() {
         cliDir
       );
       fs.writeFileSync(path.join(cliDir, 'AGENTS.md'), '# Existing AGENTS\n\nCustom instructions.\n', 'utf8');
-      const cliRes = require('child_process').spawnSync(
+      const cliRes = spawnSync(
         process.execPath,
         [path.join(__dirname, '..', 'bin', 'cli.js'), 'export', '--rules', '--skill'],
         { cwd: cliDir, encoding: 'utf8' }
@@ -2226,7 +2229,7 @@ async function runTests() {
     } finally {
       fs.rmSync(cliDir, { recursive: true, force: true });
     }
-    console.log('  SKILL.md export preserved existing files and rejected symlink writes.');
+    console.log('  SKILL.md export preserved existing files and respected overwrite options.');
   } finally {
     fs.rmSync(skillDir, { recursive: true, force: true });
   }
