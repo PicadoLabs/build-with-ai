@@ -2466,6 +2466,19 @@ async function runTests() {
       const branchDir = path.join(scopedDir, '.buildwithai', 'branches', 'main');
       const sharedDir = path.join(scopedDir, '.buildwithai');
 
+      const readFastModel = () => {
+        const originalCwd = process.cwd();
+        try {
+          process.chdir(scopedDir);
+          return resolveModel('@fast');
+        } finally {
+          process.chdir(originalCwd);
+        }
+      };
+      fs.writeFileSync(path.join(branchDir, 'config.json'), JSON.stringify({ models: { '@fast': 'main-model' } }));
+      fs.writeFileSync(path.join(sharedDir, 'config.json'), JSON.stringify({ models: { '@fast': 'shared-model' } }));
+      assert.strictEqual(readFastModel(), 'main-model');
+
       // Branch-scoped config + .env win; decoys in the shared root must be ignored.
       fs.writeFileSync(
         path.join(branchDir, 'rules.config.json'),
@@ -2510,10 +2523,12 @@ async function runTests() {
         'branch switch must move the rules config path'
       );
       assert.deepStrictEqual(loadDotEnv(scopedDir), {}, 'a new branch must not inherit another branch .env');
+      assert.strictEqual(readFastModel(), DEFAULT_MODEL_MAPPINGS['@fast']);
       execSync('git checkout main', { cwd: scopedDir, stdio: 'ignore' });
 
-      // Scoping off: both resolve back to the shared root.
+      // Scoping off: all settings resolve back to the shared root.
       delete process.env.BUILD_WITH_AI_BRANCH_SCOPED;
+      assert.strictEqual(readFastModel(), 'shared-model');
       assert.strictEqual(
         getRulesConfigPath(scopedDir),
         path.join(sharedDir, 'rules.config.json'),
