@@ -41,6 +41,8 @@ const { runExport } = require('../lib/export');
 const { runRulesExport } = require('../lib/rules');
 const { buildStatusSummary } = require('../lib/status');
 const { DEFAULT_PORT, startDashboardServer, openBrowser } = require('../lib/dashboard');
+const { parseFileBlocks } = require('../lib/aiClient');
+const { detectSlopMarkers } = require('../lib/stepRunner');
 const logger = require('../lib/logger');
 
 const program = new Command();
@@ -1079,8 +1081,6 @@ program
 
     if (clipboardText) {
       try {
-        const { parseFileBlocks } = require('../lib/aiClient');
-        const { detectSlopMarkers } = require('../lib/stepRunner');
         const targetFiles = Array.isArray(currentStep?.targetFiles) ? currentStep.targetFiles : undefined;
         const slopWarnings = detectSlopMarkers(parseFileBlocks(clipboardText, targetFiles));
         for (const warning of slopWarnings) {
