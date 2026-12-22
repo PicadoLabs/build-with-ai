@@ -20,13 +20,13 @@ assert(nodeReadme.includes('npm run dev'), 'Node projects keep npm run dev');
 assert(!nodeReadme.includes('uvicorn'), 'Node README must not mention uvicorn');
 assert(!nodeReadme.includes('flutter'), 'Node README must not mention flutter');
 assert(
-  nodeReadme.includes('### Prerequisites\n- Node.js (>= 18)\n- npm / pnpm / yarn'),
+  nodeReadme.includes('### Prerequisites\n- Node.js (>= 22)\n- npm / pnpm / yarn'),
   'Node prerequisites block is unchanged'
 );
 const legacyBlock = [
   '## Getting Started',
   '### Prerequisites',
-  '- Node.js (>= 18)',
+  '- Node.js (>= 22)',
   '- npm / pnpm / yarn',
   '',
   '### Installation & Setup',
