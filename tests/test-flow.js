@@ -3553,6 +3553,12 @@ async function runTests() {
     ['anthropic', 'deepseek', 'gemini', 'groq', 'jev', 'ollama', 'openai', 'together'],
     'All eight providers must be registered'
   );
+
+  assert.strictEqual(
+    PROVIDERS.groq.defaultBaseUrl,
+    'https://api.groq.com/openai/v1',
+    'Groq must use the OpenAI-compatible API endpoint'
+  );
   assert.strictEqual(PROVIDERS.ollama.needsKey, false, 'Ollama must not require a key');
   assert.strictEqual(PROVIDERS.openai.needsKey, true, 'OpenAI must require a key');
 
