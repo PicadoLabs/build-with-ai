@@ -454,6 +454,32 @@ my-project/
 
 ---
 
+## Local workflow benchmark
+
+From a checkout with dependencies installed (`npm ci`), run `npm run benchmark`.
+For JSON alone, run `node tests/benchmark.js`. The benchmark uses no network,
+API key, model, clock or project state.
+
+Each task (orders and notes) requests three modules using two recorded choices,
+a database and a cache. The baseline sends one brief followed by three file
+sections. The guided run renders each request with the production prompt engine,
+which repeats the decisions and output rules. The same scripted responder reads
+only the current section in both runs. It falls back to default choices and
+emits stubs or empty catch blocks when instructions are absent.
+
+Read each task's JSON as follows.
+
+- `retained / checks` counts exact key and value assignments across files.
+  Two choices in three files give six checks. Going from 2/6 to 6/6 adds
+  about 66.7 percentage points (`retentionGainPoints`).
+- `markers` counts findings from the CLI's slop detector. A drop from four
+  findings to zero gives 100% `markerReductionPercent`, calculated as
+  `100 * (baseline - guided) / baseline`. A zero baseline yields `null`.
+- Positive changes indicate improvement. Negative changes indicate regression.
+  Compare results with the same fixtures across revisions. These scores test
+  prompt construction and detection under scripted memory loss. They cannot
+  predict a real model's accuracy or the correctness of generated code.
+
 ## Contributing
 
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on development setup, template specifications, and pull request guidelines.
