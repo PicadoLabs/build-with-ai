@@ -117,12 +117,13 @@ npx build-with-ai export --rules
 
 ## Available Templates
 
-`build-with-ai` ships with 11 production-ready workflow templates:
+`build-with-ai` ships with 12 production-ready workflow templates:
 
 | Template ID | Name | Steps | Core Stack |
 | :--- | :--- | :---: | :--- |
 | `web-app` | Full-Stack Web Application | 23 | Next.js / React, Tailwind CSS, Prisma, PostgreSQL |
 | `saas-mvp` | Modern SaaS MVP | 15 | Next.js App Router, Supabase, Stripe, Resend |
+| `nextjs-app-router` | Production Next.js App Router Application | 12 | Next.js App Router, TypeScript, Server Actions, database and auth of your choice |
 | `rest-api` | Backend REST API Service | 10 | Node.js, Fastify / Express, PostgreSQL, Zod |
 | `fastapi-backend` | Python FastAPI Microservices | 12 | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic |
 | `mobile-app` | Cross-Platform Mobile App | 15 | React Native, Expo Router, NativeWind, EAS Build |
