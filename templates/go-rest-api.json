@@ -1,0 +1,178 @@
+{
+  "id": "go-rest-api",
+  "type": "go-rest-api",
+  "title": "Production Go REST API",
+  "description": "End-to-end workflow for designing, building, testing, and deploying a production-grade Go REST API with structured logging, PostgreSQL, migrations, authentication, and containerized deployment.",
+  "stepCount": 12,
+  "steps": [
+    {
+      "id": "step-01-api-scope",
+      "phase": "Discovery",
+      "title": "API Scope, Resources & Consumers",
+      "goal": "Identify core resources, API consumers, and non-negotiable requirements for the Go backend service.",
+      "requires": ["project.name", "project.idea", "project.experienceLevel"],
+      "writes": ["decisions.coreResources", "decisions.apiConsumers", "decisions.apiRequirements"],
+      "expectedOutput": "A list of core resources/entities, consumer profiles, and prioritized V1 API capabilities.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": [],
+      "prompt": "I am building a Go REST API called \"{{project.name}}\".\nThe project concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\nAct as a Senior Go Backend Architect and define the API domain:\n1. Identify the core resources/entities the API manages (for example users, orders, items).\n2. Define the consumer profiles (web app, mobile app, third-party integrations, internal services).\n3. List the non-negotiable MVP capabilities and requirements for V1."
+    },
+    {
+      "id": "step-02-go-module-layout",
+      "phase": "Architecture",
+      "title": "Go Module, Project Layout & Dependencies",
+      "goal": "Define the Go module path, production project layout, and core libraries for routing, database access, and migrations.",
+      "requires": ["decisions.coreResources", "decisions.apiRequirements", "project.name"],
+      "writes": ["decisions.goModulePath", "decisions.projectLayout", "decisions.techStack"],
+      "expectedOutput": "Go module path, directory layout (cmd/, internal/), and selected router, database driver, and migration tooling.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["go.mod", "cmd/api/main.go", "internal/"],
+      "prompt": "Design the Go project structure for \"{{project.name}}\".\nThe core resources are: {{decisions.coreResources}}.\nThe core requirements are: {{decisions.apiRequirements}}.\n\nAct as a Go Engineer following standard Go project layout conventions:\n1. Recommend a module path and a layout using cmd/ for entrypoints and internal/ for application code (handlers, services, repository, config, middleware).\n2. Recommend a router (chi or the standard library net/http ServeMux), a PostgreSQL driver and query layer (pgx with sqlc or database/sql), and a migration tool (golang-migrate or goose).\n3. List the go get commands, the target Go version, and what belongs in go.mod.\n4. Explain which dependencies are avoided to keep the binary small and maintainable."
+    },
+    {
+      "id": "step-03-config-logging",
+      "phase": "Configuration",
+      "title": "Configuration & Structured Logging",
+      "goal": "Load validated configuration from environment variables and set up structured application logging.",
+      "requires": ["decisions.projectLayout", "decisions.techStack", "project.name"],
+      "writes": ["decisions.configuration", "decisions.loggingSetup"],
+      "expectedOutput": "Typed configuration loader with validation, .env.example, and structured JSON logging with slog.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": [".env.example", "internal/config/config.go", "internal/logging/logger.go"],
+      "prompt": "Set up configuration and structured logging for \"{{project.name}}\".\nProject layout: {{decisions.projectLayout}}.\nTech stack: {{decisions.techStack}}.\n\n1. Define a typed configuration struct loaded from environment variables with validation and sensible local-development defaults for non-secret values.\n2. Provide a .env.example covering the database URL, HTTP port, log level, and authentication secrets, without real credentials.\n3. Set up Go log/slog with JSON output in production and human-readable output locally, request-scoped attributes (request ID, method, path), and configurable log levels.\n4. Show how configuration and the logger are constructed in main and injected into handlers and services."
+    },
+    {
+      "id": "step-04-database-migrations",
+      "phase": "Database",
+      "title": "Database Schema & Migrations",
+      "goal": "Design the PostgreSQL schema, constraints, indexes, and versioned migration files for the core resources.",
+      "requires": ["decisions.coreResources", "decisions.techStack", "project.name"],
+      "writes": ["decisions.schemaDesign", "decisions.migrationStrategy"],
+      "expectedOutput": "SQL migration files (up/down), table definitions with constraints and indexes, and migration commands.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["migrations/", "migrations/000001_init.up.sql", "migrations/000001_init.down.sql"],
+      "prompt": "Design the PostgreSQL database schema for \"{{project.name}}\" covering: {{decisions.coreResources}}.\nUse the migration tooling from this stack: {{decisions.techStack}}.\n\n1. Define tables, primary keys, foreign keys, unique constraints, timestamps, and indexes for frequent queries.\n2. Write the initial up and down migration files in golang-migrate compatible format.\n3. Explain how migrations run locally, in CI, and before the API starts in production, and why migrations stay separate from application startup.\n4. Include seed data or a repeatable seeding command for local testing."
+    },
+    {
+      "id": "step-05-repository-layer",
+      "phase": "Database",
+      "title": "Data Access & Repository Layer",
+      "goal": "Implement a database layer that isolates SQL queries behind small interfaces and supports transactions.",
+      "requires": ["decisions.schemaDesign", "decisions.techStack", "project.name"],
+      "writes": ["decisions.repositoryLayer"],
+      "expectedOutput": "Repository interfaces, PostgreSQL implementations using context-aware queries, and transaction helpers.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["internal/repository/", "internal/repository/postgres/"],
+      "prompt": "Implement the data access layer for \"{{project.name}}\" against this schema: {{decisions.schemaDesign}}.\nKeep it compatible with the selected stack: {{decisions.techStack}}.\n\n1. Define repository interfaces for the core resources next to the services that consume them.\n2. Implement the PostgreSQL queries using context.Context, explicit column lists, and parameterized SQL. Use sqlc or pgx row scanning if selected.\n3. Provide a transaction helper that passes a transaction-scoped repository or tx to service methods.\n4. Map database errors to domain errors (not found, conflict, invalid input) without leaking SQL details to callers.\n5. List the unit tests for the mapping helpers and the integration tests for the queries."
+    },
+    {
+      "id": "step-06-api-contracts",
+      "phase": "Design",
+      "title": "REST API Contracts & Error Envelope",
+      "goal": "Define routes, request and response payloads, status codes, pagination, and a consistent JSON error envelope.",
+      "requires": ["decisions.coreResources", "decisions.schemaDesign", "decisions.apiConsumers"],
+      "writes": ["decisions.endpointList", "decisions.errorContract"],
+      "expectedOutput": "Endpoint table, request/response JSON schemas, pagination conventions, and an OpenAPI specification outline.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["docs/openapi.yaml", "internal/api/"],
+      "prompt": "Design the REST API contract for \"{{project.name}}\".\nResources: {{decisions.coreResources}}.\nSchema: {{decisions.schemaDesign}}.\nConsumers: {{decisions.apiConsumers}}.\n\n1. Produce an endpoint table with method, path, authentication requirement, query parameters, request body, and success/error status codes.\n2. Define a consistent JSON error envelope (for example {\"error\": {\"code\": \"...\", \"message\": \"...\", \"details\": [...]}}) and list every error code the API returns.\n3. Choose cursor-based or limit/offset pagination for collection routes and show the response envelope.\n4. Outline request validation rules and how validation errors map to 400 responses.\n5. Summarize the endpoints for an OpenAPI 3.1 specification in docs/openapi.yaml."
+    },
+    {
+      "id": "step-07-http-handlers",
+      "phase": "HTTP",
+      "title": "HTTP Routing, Handlers & Middleware",
+      "goal": "Implement the router, HTTP handlers, request decoding, validation, and shared middleware chain.",
+      "requires": [
+        "decisions.endpointList",
+        "decisions.errorContract",
+        "decisions.repositoryLayer",
+        "decisions.configuration",
+        "decisions.loggingSetup"
+      ],
+      "writes": ["decisions.httpHandlers"],
+      "expectedOutput": "Router setup in cmd/api, handler functions per resource, JSON helpers, validation, and middleware for request IDs, logging, recovery, and CORS.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": [
+        "cmd/api/main.go",
+        "internal/api/router.go",
+        "internal/api/handlers/",
+        "internal/api/middleware/"
+      ],
+      "prompt": "Implement the HTTP layer for \"{{project.name}}\".\nEndpoints: {{decisions.endpointList}}.\nError envelope: {{decisions.errorContract}}.\nRepositories: {{decisions.repositoryLayer}}.\nConfiguration: {{decisions.configuration}}.\nLogging: {{decisions.loggingSetup}}.\n\n1. Wire the router in cmd/api/main.go using the selected router, with versioned routes such as /v1.\n2. Write handler functions that decode JSON with size limits, validate input, call services, and write responses through shared helpers.\n3. Implement middleware for request IDs, structured request logging, panic recovery, CORS (configured allowlist), and timeouts.\n4. Add graceful shutdown on SIGINT/SIGTERM and separate /health (liveness) and /ready (readiness) endpoints.\n5. Handle context cancellation and never return raw internal errors to clients."
+    },
+    {
+      "id": "step-08-auth-middleware",
+      "phase": "Security",
+      "title": "Authentication & Authorization Middleware",
+      "goal": "Add secure password storage, token issuance and verification, and reusable authorization middleware.",
+      "requires": ["decisions.endpointList", "decisions.httpHandlers", "decisions.schemaDesign"],
+      "writes": ["decisions.authImplementation"],
+      "expectedOutput": "Register and login endpoints, Argon2id or bcrypt password hashing, signed JWT or session handling, auth middleware, and role checks.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["internal/auth/", "internal/api/middleware/auth.go", "internal/api/handlers/auth.go"],
+      "prompt": "Implement authentication and authorization for \"{{project.name}}\".\nEndpoints: {{decisions.endpointList}}.\nHTTP layer: {{decisions.httpHandlers}}.\nSchema: {{decisions.schemaDesign}}.\n\n1. Add registration and login handlers with strong password hashing (Argon2id or bcrypt) and constant-time comparisons.\n2. Issue short-lived signed tokens (JWT) or secure session cookies and define refresh or expiry behavior.\n3. Write authentication middleware that extracts the identity, rejects invalid or expired tokens with the standard error envelope, and puts the user in the request context.\n4. Add role or permission checks for protected routes and show which endpoints use them.\n5. List the security headers and rate-limiting rules applied to auth endpoints."
+    },
+    {
+      "id": "step-09-unit-tests",
+      "phase": "Testing",
+      "title": "Unit Tests & Table-Driven Tests",
+      "goal": "Write fast, isolated unit tests for services, validation, handlers, and middleware using idiomatic Go testing.",
+      "requires": ["decisions.repositoryLayer", "decisions.httpHandlers", "decisions.authImplementation"],
+      "writes": ["decisions.unitTests"],
+      "expectedOutput": "Table-driven unit tests with fakes or mocks, httptest handler tests, and coverage commands.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": [
+        "internal/service/service_test.go",
+        "internal/api/handlers/handlers_test.go",
+        "internal/api/middleware/middleware_test.go"
+      ],
+      "prompt": "Write unit tests for \"{{project.name}}\".\nRepository layer: {{decisions.repositoryLayer}}.\nHTTP handlers: {{decisions.httpHandlers}}.\nAuth implementation: {{decisions.authImplementation}}.\n\n1. Use the standard testing package with table-driven subtests (t.Run) and t.Parallel where safe.\n2. Test services with small hand-written fakes of the repository interfaces; avoid external services.\n3. Test handlers and middleware with net/http/httptest, covering success, validation errors, unauthorized requests, and not-found cases against the documented error envelope.\n4. Run with the race detector (go test -race ./...) and show coverage commands and the minimum coverage target."
+    },
+    {
+      "id": "step-10-integration-tests",
+      "phase": "Testing",
+      "title": "Integration Tests with PostgreSQL",
+      "goal": "Add end-to-end integration tests against a real PostgreSQL instance started as part of the test suite.",
+      "requires": ["decisions.httpHandlers", "decisions.authImplementation", "decisions.migrationStrategy"],
+      "writes": ["decisions.integrationTests"],
+      "expectedOutput": "Integration test setup with a disposable PostgreSQL container or test database, migrations applied per run, and end-to-end API test cases.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["internal/integration/", "tests/integration_test.go", "Makefile"],
+      "prompt": "Add integration tests for \"{{project.name}}\".\nHTTP layer: {{decisions.httpHandlers}}.\nAuth implementation: {{decisions.authImplementation}}.\nMigrations: {{decisions.migrationStrategy}}.\n\n1. Recommend the approach: testcontainers-go or Docker Compose started by the test command, with build tags or an environment variable to keep unit tests fast.\n2. Apply the migrations to a fresh test database before the suite and clean up afterwards.\n3. Write end-to-end cases covering registration, login, authenticated CRUD flows for the core resources, and unauthorized access.\n4. Provide a Makefile or script target that runs unit and integration tests separately and together, including -race and coverage output."
+    },
+    {
+      "id": "step-11-dockerfile",
+      "phase": "Deployment",
+      "title": "Multi-Stage Dockerfile & Container Image",
+      "goal": "Build a minimal, secure container image for the API with a multi-stage Dockerfile and local Compose workflow.",
+      "requires": [
+        "decisions.goModulePath",
+        "decisions.projectLayout",
+        "decisions.configuration",
+        "decisions.techStack"
+      ],
+      "writes": ["decisions.containerImage"],
+      "expectedOutput": "Multi-stage Dockerfile (static or distroless runtime, non-root user, cached module layers), .dockerignore, healthcheck, and docker-compose.yml for local API and PostgreSQL.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["Dockerfile", ".dockerignore", "docker-compose.yml"],
+      "prompt": "Containerize \"{{project.name}}\" for production.\nModule path: {{decisions.goModulePath}}.\nLayout: {{decisions.projectLayout}}.\nConfiguration: {{decisions.configuration}}.\nTech stack: {{decisions.techStack}}.\n\n1. Write a multi-stage Dockerfile: builder stage with cached go.mod/go.sum layers, CGO_ENABLED=0 static build with -trimpath and ldflags version flags, and a minimal runtime image (distroless or scratch) running as a non-root user.\n2. Add a .dockerignore, expose the HTTP port, and configure a health check against /health using a built-in health check flag or the platform-level HTTP probe, since distroless and scratch images do not include curl or wget.\n3. Provide a docker-compose.yml that runs the API together with PostgreSQL for local development using the environment variables from the configuration step.\n4. Show the docker build, docker run, and compose commands, and explain image size and security choices."
+    },
+    {
+      "id": "step-12-production-deployment",
+      "phase": "Deployment",
+      "title": "Production Deployment & Observability",
+      "goal": "Deploy the Go API with health checks, structured logs, metrics, and a rolling-update friendly configuration.",
+      "requires": [
+        "decisions.containerImage",
+        "decisions.configuration",
+        "decisions.loggingSetup",
+        "decisions.httpHandlers"
+      ],
+      "writes": ["decisions.deployedApiUrl", "decisions.observabilitySetup"],
+      "expectedOutput": "Deployment manifest or platform configuration, /metrics exposition, alerting checklist, and documented release/rollback steps.",
+      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "targetFiles": ["deploy/", "render.yaml", "Dockerfile", "docs/runbook.md"],
+      "prompt": "Deploy \"{{project.name}}\" to production.\nContainer image: {{decisions.containerImage}}.\nConfiguration: {{decisions.configuration}}.\nLogging: {{decisions.loggingSetup}}.\nHTTP layer: {{decisions.httpHandlers}}.\n\n1. Recommend a hosting target (for example Fly.io, Render, Railway, or Kubernetes) and provide the matching deployment manifest or platform configuration.\n2. List production environment variables and secret handling, and verify database migrations run as a separate release step.\n3. Add Prometheus-compatible /metrics via prometheus/client_golang (request count, latency histogram, goroutine and database pool gauges) and a readiness check that verifies database connectivity.\n4. Document release, rollback, and roll-forward procedures using the container image tag.\n5. Provide a short production readiness checklist covering timeouts, resource limits, graceful shutdown, backups, and alerting."
+    }
+  ]
+}
