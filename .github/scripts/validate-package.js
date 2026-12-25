@@ -1,0 +1,36 @@
+const { execFileSync } = require('node:child_process');
+
+const required = [
+  'bin/cli.js',
+  'lib/state.js',
+  'package.json',
+  'README.md',
+  'LICENSE',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md'
+];
+const allowedFiles = new Set(['package.json', 'README.md', 'LICENSE', 'CHANGELOG.md', 'CONTRIBUTING.md']);
+const allowedDirs = new Set(['bin', 'lib', 'templates']);
+
+const report = JSON.parse(
+  execFileSync('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], { encoding: 'utf8' })
+);
+const paths = new Set(report[0].files.map(({ path }) => path));
+const missing = required.filter((path) => !paths.has(path));
+if (![...paths].some((path) => path.startsWith('templates/') && path.endsWith('.json'))) {
+  missing.push('templates/*.json');
+}
+
+const unexpected = [...paths].filter((path) => {
+  const [dir, ...rest] = path.split('/');
+  if (rest.length === 0) return !allowedFiles.has(path);
+  return !allowedDirs.has(dir) || rest.some((part) => part.startsWith('.'));
+});
+
+if (missing.length || unexpected.length) {
+  if (missing.length) console.error('Missing package files:', missing.join(', '));
+  if (unexpected.length) console.error('Unexpected package files:', unexpected.join(', '));
+  process.exitCode = 1;
+} else {
+  console.log(`Verified ${paths.size} files in the npm tarball dry run.`);
+}
