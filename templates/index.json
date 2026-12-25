@@ -72,6 +72,14 @@
     "url": "https://raw.githubusercontent.com/PicadoLabs/build-with-ai/main/templates/rest-api.json"
   },
   {
+    "id": "rust-axum-api",
+    "title": "Production Rust Axum API",
+    "description": "End-to-end workflow for designing, building, testing, and deploying a production-grade Rust REST API with Axum, Tokio, SQLx, PostgreSQL, typed error handling, tracing, and containerized deployment.",
+    "stepCount": 12,
+    "author": "PicadoLabs",
+    "url": "https://raw.githubusercontent.com/PicadoLabs/build-with-ai/main/templates/rust-axum-api.json"
+  },
+  {
     "id": "saas-mvp",
     "title": "Modern SaaS MVP",
     "description": "End-to-end workflow for building and launching a subscription SaaS product with Next.js, Supabase, Stripe, and Resend.",
