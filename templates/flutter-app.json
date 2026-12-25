@@ -8,10 +8,16 @@
       "phase": "Discovery",
       "title": "App Concept & Mobile Positioning",
       "goal": "Define the mobile app vision, target audience, and core value proposition.",
-      "requires": ["project.name", "project.idea"],
-      "writes": ["decisions.targetUsers", "decisions.coreJobToBeDone"],
+      "requires": [
+        "project.name",
+        "project.idea"
+      ],
+      "writes": [
+        "decisions.targetUsers",
+        "decisions.coreJobToBeDone"
+      ],
       "expectedOutput": "Target user persona, core problem statement, competitor differentiators, and target platform priorities.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building a cross-platform mobile app called \"{{project.name}}\".\nThe concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\n1. Define the primary user persona (demographics, mobile habits, primary pain points).\n2. Write the core job-to-be-done statement: 'When [situation], I want to [motivation], so I can [outcome]'.\n3. Identify the top 3 competing apps in this space and articulate our key competitive edge.\n4. Determine platform priorities: iOS, Android, and optional Web/Desktop expansion."
     },
@@ -20,10 +26,15 @@
       "phase": "Requirements",
       "title": "MVP Screen Map & User Flows",
       "goal": "Outline the minimum viable screen inventory and critical navigation paths.",
-      "requires": ["decisions.coreJobToBeDone"],
-      "writes": ["decisions.screenMap", "decisions.mvpFeatures"],
+      "requires": [
+        "decisions.coreJobToBeDone"
+      ],
+      "writes": [
+        "decisions.screenMap",
+        "decisions.mvpFeatures"
+      ],
       "expectedOutput": "Screen inventory (5-8 screens), primary user journeys, and explicit V1 non-goals.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "For \"{{project.name}}\" with job-to-be-done: {{decisions.coreJobToBeDone}}\n\n1. List the 5-8 essential screens for the MVP (e.g., Onboarding, Home Feed, Detail Screen, Form / Create Action, User Profile, Settings).\n2. Map the primary happy-path flow from launch to successful core action.\n3. Identify hardware device permissions needed (Camera, Location, Push Notifications, Storage, Biometrics).\n4. List 5 clear V1 non-goals to prevent scope creep."
     },
@@ -32,11 +43,20 @@
       "phase": "Architecture",
       "title": "Flutter Architecture & State Management",
       "goal": "Choose state management (Riverpod / BLoC), architecture pattern, and package ecosystem.",
-      "requires": ["project.experienceLevel", "decisions.mvpFeatures"],
-      "writes": ["decisions.stateManagement", "decisions.architecturePattern", "decisions.backendStrategy"],
+      "requires": [
+        "project.experienceLevel",
+        "decisions.mvpFeatures"
+      ],
+      "writes": [
+        "decisions.stateManagement",
+        "decisions.architecturePattern",
+        "decisions.backendStrategy"
+      ],
       "expectedOutput": "Architecture blueprint (Clean Architecture / Feature-first), state management choice, and core package list.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["pubspec.yaml"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "pubspec.yaml"
+      ],
       "prompt": "Define the Flutter technical architecture for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. State Management: Recommend Riverpod 2.x, Flutter BLoC, or Provider based on app complexity: {{decisions.mvpFeatures}}.\n2. Architecture Pattern: Feature-first Clean Architecture (presentation, domain, data layers).\n3. Backend & Cloud: Firebase, Supabase, or Custom REST/GraphQL API.\n4. Recommended core dependencies: networking (Dio), routing (go_router), local storage, and dependency injection."
     },
     {
@@ -44,11 +64,19 @@
       "phase": "Data Layer",
       "title": "Data Models & Local Persistence Strategy",
       "goal": "Design domain entities, DTOs with JSON serialization, and local caching strategy.",
-      "requires": ["decisions.backendStrategy", "decisions.mvpFeatures"],
-      "writes": ["decisions.dataModels", "decisions.storageEngine"],
+      "requires": [
+        "decisions.backendStrategy",
+        "decisions.mvpFeatures"
+      ],
+      "writes": [
+        "decisions.dataModels",
+        "decisions.storageEngine"
+      ],
       "expectedOutput": "Domain entity definitions, Freezed / json_serializable DTO plans, and Hive / Isar / SQLite storage strategy.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/features/shared/domain/entities/"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "lib/features/shared/domain/entities/"
+      ],
       "prompt": "Design the data models and persistence strategy for \"{{project.name}}\":\n1. Define Dart entity classes and JSON-serializable models for all core features: {{decisions.mvpFeatures}}.\n2. Select the local persistence engine: Hive / Isar (fast NoSQL), SQLite via sqflite / drift (relational), or SharedPreferences (simple flags).\n3. Define offline-first sync policy: optimistic UI updates, background synchronization, and conflict resolution.\n4. Provide mock seed data for 3 test entities."
     },
     {
@@ -56,11 +84,20 @@
       "phase": "Scaffolding",
       "title": "Flutter Project Scaffolding & Analysis Rules",
       "goal": "Initialize Flutter project, configure pubspec.yaml, and establish strict linting rules.",
-      "requires": ["decisions.stateManagement", "decisions.architecturePattern"],
-      "writes": ["decisions.projectScaffolding"],
+      "requires": [
+        "decisions.stateManagement",
+        "decisions.architecturePattern"
+      ],
+      "writes": [
+        "decisions.projectScaffolding"
+      ],
       "expectedOutput": "Terminal commands, pubspec.yaml dependencies, analysis_options.yaml lint configuration, and folder layout.",
-      "recommendedAI": "GPT-4o",
-      "targetFiles": ["pubspec.yaml", "analysis_options.yaml", "lib/main.dart"],
+      "recommendedAI": "@fast",
+      "targetFiles": [
+        "pubspec.yaml",
+        "analysis_options.yaml",
+        "lib/main.dart"
+      ],
       "prompt": "Scaffold the project structure for \"{{project.name}}\" using {{decisions.stateManagement}} and {{decisions.architecturePattern}}:\n1. Provide the flutter create command with bundle ID and target platforms.\n2. Complete pubspec.yaml with all required dependencies and dev_dependencies.\n3. analysis_options.yaml with strict pedantic rules (flutter_lints + extra type-safety rules).\n4. Directory layout: lib/core/, lib/features/, lib/theme/, test/."
     },
     {
@@ -68,11 +105,18 @@
       "phase": "UI/UX",
       "title": "Design System, Material 3 Theme & Tokens",
       "goal": "Implement Material 3 color schemes, dark/light themes, typography scales, and reusable UI tokens.",
-      "requires": ["decisions.projectScaffolding"],
-      "writes": ["decisions.designSystem"],
+      "requires": [
+        "decisions.projectScaffolding"
+      ],
+      "writes": [
+        "decisions.designSystem"
+      ],
       "expectedOutput": "ThemeData configuration, ColorScheme tokens, responsive spacing constants, and reusable button/input styles.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/core/theme/app_theme.dart", "lib/core/theme/color_schemes.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/core/theme/app_theme.dart",
+        "lib/core/theme/color_schemes.dart"
+      ],
       "prompt": "Build the Material 3 design system and theme configuration for \"{{project.name}}\":\n1. Light and Dark ThemeData with harmonious ColorScheme, custom elevated buttons, and input decoration themes.\n2. Typography styles matching Google Fonts (Inter / Roboto / Poppins).\n3. Spacing, padding, and border radius constant definitions (AppSpacing, AppRadius).\n4. Reusable stateful theme mode switcher."
     },
     {
@@ -80,11 +124,17 @@
       "phase": "Navigation",
       "title": "Declarative Routing & Navigation Graph",
       "goal": "Set up declarative routing using go_router with deep linking, tab shell routes, and auth redirects.",
-      "requires": ["decisions.screenMap"],
-      "writes": ["decisions.routingSetup"],
+      "requires": [
+        "decisions.screenMap"
+      ],
+      "writes": [
+        "decisions.routingSetup"
+      ],
       "expectedOutput": "GoRouter configuration with ShellRoute (bottom navigation bar), auth guards, and route parameter parsing.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/core/routes/app_router.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/core/routes/app_router.dart"
+      ],
       "prompt": "Implement the navigation graph for \"{{project.name}}\" using go_router with screens: {{decisions.screenMap}}:\n1. Top-level GoRouter with initial route, error page, and auth redirect listener.\n2. StatefulShellRoute.indexedStack for bottom navigation tab persistence.\n3. Nested sub-routes for item detail views with typed path/query parameters.\n4. Fullscreen modal routes for creation / checkout flows.\n5. Deep linking URL scheme configuration for push notification navigation."
     },
     {
@@ -92,11 +142,18 @@
       "phase": "Networking",
       "title": "Dio API Client, Interceptors & Error Handling",
       "goal": "Build a robust HTTP network client with authentication interceptors, retry policies, and error mappers.",
-      "requires": ["decisions.backendStrategy"],
-      "writes": ["decisions.networkingLayer"],
+      "requires": [
+        "decisions.backendStrategy"
+      ],
+      "writes": [
+        "decisions.networkingLayer"
+      ],
       "expectedOutput": "Configured Dio client, auth header interceptor with token refresh, connectivity listener, and custom Failure models.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/core/network/api_client.dart", "lib/core/network/interceptors.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/core/network/api_client.dart",
+        "lib/core/network/interceptors.dart"
+      ],
       "prompt": "Build the networking and API layer for \"{{project.name}}\" targeting {{decisions.backendStrategy}}:\n1. Centralized ApiClient wrapping Dio with base URL, connect timeouts, and receive timeouts.\n2. AuthInterceptor to automatically attach Bearer tokens and handle 401 token refresh queues.\n3. LoggingInterceptor and PrettyDioLogger for development debugging.\n4. Typed ApiException and Failure sealed class hierarchy with user-friendly error message resolution."
     },
     {
@@ -104,11 +161,19 @@
       "phase": "Authentication",
       "title": "Auth Flows, State & Secure Storage",
       "goal": "Implement user authentication, session persistence with FlutterSecureStorage, and multi-provider login.",
-      "requires": ["decisions.networkingLayer", "decisions.stateManagement"],
-      "writes": ["decisions.authModule"],
+      "requires": [
+        "decisions.networkingLayer",
+        "decisions.stateManagement"
+      ],
+      "writes": [
+        "decisions.authModule"
+      ],
       "expectedOutput": "Login / Register screens, auth state notifier, secure token vault, and logout / session expiry handlers.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/features/auth/presentation/login_screen.dart", "lib/features/auth/data/auth_repository.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/features/auth/presentation/login_screen.dart",
+        "lib/features/auth/data/auth_repository.dart"
+      ],
       "prompt": "Implement the complete authentication module for \"{{project.name}}\":\n1. Secure token repository using flutter_secure_storage for access and refresh tokens.\n2. Auth state management using {{decisions.stateManagement}} (Initial, Unauthenticated, Authenticated, Loading, Error).\n3. Login and Registration UI screens with form validation and password visibility toggles.\n4. Biometric authentication helper using local_auth for returning sessions.\n5. Comprehensive logout flow with cache and storage cleanup."
     },
     {
@@ -116,11 +181,20 @@
       "phase": "Features",
       "title": "Core Feature Screens & Modular Widgets",
       "goal": "Build the primary business screens with responsive layouts, lists, forms, and custom animations.",
-      "requires": ["decisions.dataModels", "decisions.designSystem", "decisions.routingSetup"],
-      "writes": ["decisions.coreScreens"],
+      "requires": [
+        "decisions.dataModels",
+        "decisions.designSystem",
+        "decisions.routingSetup"
+      ],
+      "writes": [
+        "decisions.coreScreens"
+      ],
       "expectedOutput": "Home screen, search with debouncing, detail views, custom cards, and pull-to-refresh list views.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/features/home/presentation/home_screen.dart", "lib/features/shared/widgets/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/features/home/presentation/home_screen.dart",
+        "lib/features/shared/widgets/"
+      ],
       "prompt": "Build the core screens for \"{{project.name}}\" matching: {{decisions.screenMap}}:\n1. Main dashboard / feed screen with RefreshIndicator, paginated ListView.builder, and search bar.\n2. Custom responsive card widgets with hero animations and shimmer skeleton loading states.\n3. Detail screen with custom SliverAppBar, sticky headers, and bottom action bar.\n4. Create/Edit form screen with reactive form inputs and image picker integration.\n5. Meaningful EmptyState and ErrorRetry widgets with actionable CTA buttons."
     },
     {
@@ -128,11 +202,20 @@
       "phase": "Business Logic",
       "title": "State Wiring, Use Cases & Repositories",
       "goal": "Connect UI widgets to business logic, domain use cases, and repository data sources.",
-      "requires": ["decisions.coreScreens", "decisions.stateManagement", "decisions.networkingLayer"],
-      "writes": ["decisions.stateWiring"],
+      "requires": [
+        "decisions.coreScreens",
+        "decisions.stateManagement",
+        "decisions.networkingLayer"
+      ],
+      "writes": [
+        "decisions.stateWiring"
+      ],
       "expectedOutput": "Complete state controllers (Riverpod AsyncNotifier / BLoC Cubits), repository implementations, and data streaming.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/features/home/presentation/controllers/", "lib/features/home/data/repositories/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/features/home/presentation/controllers/",
+        "lib/features/home/data/repositories/"
+      ],
       "prompt": "Wire the business logic and repository layers for \"{{project.name}}\" using {{decisions.stateManagement}}:\n1. Domain Repository interfaces and Concrete Data Repository implementations.\n2. State controllers handling AsyncValue / Bloc states (Loading, Success, Error, Empty).\n3. Optimistic state updates for user interactions (likes, saves, cart, toggles).\n4. Stream-based real-time data listeners where applicable."
     },
     {
@@ -140,11 +223,18 @@
       "phase": "Persistence",
       "title": "Offline Caching & Data Synchronization",
       "goal": "Implement offline-first repository caching with local database and background synchronization.",
-      "requires": ["decisions.storageEngine", "decisions.stateWiring"],
-      "writes": ["decisions.offlineImplementation"],
+      "requires": [
+        "decisions.storageEngine",
+        "decisions.stateWiring"
+      ],
+      "writes": [
+        "decisions.offlineImplementation"
+      ],
       "expectedOutput": "Local database DAOs, cache-first network fallback strategy, and offline banner indicators.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/core/storage/local_cache.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/core/storage/local_cache.dart"
+      ],
       "prompt": "Implement the offline caching strategy for \"{{project.name}}\" using {{decisions.storageEngine}}:\n1. Local DAO / box storage for caching API responses.\n2. Repository cache policy: return cached data immediately, then fetch from network in background (stale-while-revalidate).\n3. Connectivity status listener widget displaying a non-intrusive offline indicator when disconnected.\n4. Offline mutation queue to replay actions when connection is restored."
     },
     {
@@ -152,11 +242,18 @@
       "phase": "Native Capabilities",
       "title": "Push Notifications, Hardware APIs & Native Channels",
       "goal": "Integrate push notifications (FCM), native camera/photos, and platform-specific channels.",
-      "requires": ["decisions.mvpFeatures"],
-      "writes": ["decisions.nativeIntegration"],
+      "requires": [
+        "decisions.mvpFeatures"
+      ],
+      "writes": [
+        "decisions.nativeIntegration"
+      ],
       "expectedOutput": "Firebase Cloud Messaging setup, local notifications handler, permission handlers, and image picker service.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["lib/core/services/notification_service.dart", "lib/core/services/media_service.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/core/services/notification_service.dart",
+        "lib/core/services/media_service.dart"
+      ],
       "prompt": "Configure native device capabilities for \"{{project.name}}\":\n1. Push Notification handler using firebase_messaging and flutter_local_notifications with foreground/background payload handlers.\n2. Device permission manager using permission_handler.\n3. Media picker helper for camera and gallery photo uploads.\n4. Native splash screen and app icon generation config using flutter_launcher_icons and flutter_native_splash."
     },
     {
@@ -164,11 +261,18 @@
       "phase": "QA & Testing",
       "title": "Unit, Widget & Integration Testing Suite",
       "goal": "Write comprehensive unit tests for business logic, mock repositories, and widget test cases.",
-      "requires": ["decisions.stateWiring"],
-      "writes": ["decisions.testingSuite"],
+      "requires": [
+        "decisions.stateWiring"
+      ],
+      "writes": [
+        "decisions.testingSuite"
+      ],
       "expectedOutput": "Repository mock tests, StateNotifier / Cubit unit tests, key widget rendering tests, and coverage command.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["test/unit/", "test/widgets/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "test/unit/",
+        "test/widgets/"
+      ],
       "prompt": "Write a comprehensive testing suite for \"{{project.name}}\":\n1. Unit tests for Repository and ApiClient using mocktail / mockito.\n2. State management controller tests verifying state transitions on success and failure.\n3. Widget tests testing form validation, button interactions, and loading indicator visibility.\n4. Terminal command to run tests with coverage reporting (flutter test --coverage)."
     },
     {
@@ -176,11 +280,17 @@
       "phase": "Optimization",
       "title": "60 FPS Performance Profiling & Asset Optimization",
       "goal": "Eliminate widget rebuild bottlenecks, optimize image caching, and reduce bundle sizes.",
-      "requires": ["decisions.coreScreens"],
-      "writes": ["decisions.performanceAudit"],
+      "requires": [
+        "decisions.coreScreens"
+      ],
+      "writes": [
+        "decisions.performanceAudit"
+      ],
       "expectedOutput": "Performance checklist, const widget auditing, cached_network_image configuration, and tree-shaking setup.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["lib/main.dart"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "lib/main.dart"
+      ],
       "prompt": "Conduct a performance and release readiness audit for \"{{project.name}}\":\n1. Optimize widget rebuilds using const constructors, RepaintBoundary, and selective provider listeners.\n2. Image optimization: set up cached_network_image with memory disk cache limits and SVG pre-caching.\n3. Memory leak prevention: audit TextEditingController, StreamSubscription, and AnimationController disposal.\n4. Obfuscation and symbol splitting flags for release builds (--obfuscate --split-debug-info)."
     },
     {
@@ -188,11 +298,20 @@
       "phase": "Deployment",
       "title": "App Store & Google Play Store Publishing Pipeline",
       "goal": "Configure app signing, generate release AAB & IPA bundles, and automate CI/CD release deployment.",
-      "requires": ["decisions.projectScaffolding", "decisions.testingSuite"],
-      "writes": ["decisions.deploymentPipeline"],
+      "requires": [
+        "decisions.projectScaffolding",
+        "decisions.testingSuite"
+      ],
+      "writes": [
+        "decisions.deploymentPipeline"
+      ],
       "expectedOutput": "Android keystore signing guide, iOS Xcode provisioning profile setup, Fastlane / GitHub Actions release workflow.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["android/app/build.gradle", "ios/Podfile", ".github/workflows/release.yml"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "android/app/build.gradle",
+        "ios/Podfile",
+        ".github/workflows/release.yml"
+      ],
       "prompt": "Create the production store publishing pipeline for \"{{project.name}}\":\n1. Android release configuration: keystore signing in android/key.properties and build.gradle for App Bundle (AAB).\n2. iOS release configuration: bundle identifier, privacy manifest strings, and export options plist.\n3. GitHub Actions CI/CD release workflow for building Android AAB and iOS IPA on tag pushes.\n4. Store submission checklist: screenshots, metadata descriptions, privacy policy URL, and test accounts."
     }
   ]

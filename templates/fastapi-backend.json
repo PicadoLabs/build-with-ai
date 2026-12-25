@@ -21,7 +21,7 @@
         "decisions.apiRequirements"
       ],
       "expectedOutput": "Defined API resources, consumer types, core use cases, and V1 functional requirements.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building a FastAPI backend called \"{{project.name}}\".\nThe project concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\nAct as a Senior Backend Architect and define the API domain:\n1. Identify the core resources/entities the API needs to manage.\n2. Identify API consumers such as web clients, mobile clients, internal services, or third-party integrations.\n3. Define the primary V1 use cases and non-negotiable capabilities.\n4. Identify important relationships between resources.\n5. Identify important edge cases, consistency requirements, and expected request volume.\n6. Keep the scope appropriate for a production-ready first version rather than adding unnecessary features."
     },
@@ -39,7 +39,7 @@
         "decisions.architecture"
       ],
       "expectedOutput": "FastAPI project architecture, module boundaries, request flow, configuration strategy, and dependency structure.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "app/",
         "app/main.py"
@@ -60,7 +60,7 @@
         "decisions.dataModels"
       ],
       "expectedOutput": "SQLAlchemy 2.0 model definitions, relationships, constraints, indexes, and async session strategy.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "app/db/",
         "app/models/"
@@ -80,7 +80,7 @@
         "decisions.migrationStrategy"
       ],
       "expectedOutput": "Alembic configuration, migration workflow, initial migration strategy, and production migration procedure.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "alembic.ini",
         "alembic/",
@@ -102,7 +102,7 @@
         "decisions.apiContracts"
       ],
       "expectedOutput": "Pydantic v2 request and response schemas, endpoint contracts, validation rules, pagination conventions, and error format.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "app/schemas/",
         "app/api/"
@@ -123,7 +123,7 @@
         "decisions.authImplementation"
       ],
       "expectedOutput": "Authentication flow, password hashing strategy, JWT design, protected dependencies, roles, and authorization rules.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "app/auth/",
         "app/api/dependencies.py"
@@ -145,7 +145,7 @@
         "decisions.serviceLayer"
       ],
       "expectedOutput": "Service-layer design, CRUD operations, transaction boundaries, domain validation, and error-handling strategy.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/services/",
         "app/api/routes/"
@@ -166,7 +166,7 @@
         "decisions.backgroundJobs"
       ],
       "expectedOutput": "Background workload inventory, selected execution mechanism, retry strategy, queue design, and failure handling.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/workers/",
         "app/tasks/"
@@ -188,7 +188,7 @@
         "decisions.infrastructure"
       ],
       "expectedOutput": "Dependency injection strategy, middleware configuration, exception handlers, request IDs, structured logging, and health checks.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/core/",
         "app/middleware/",
@@ -212,7 +212,7 @@
         "decisions.testStrategy"
       ],
       "expectedOutput": "Unit and integration test strategy using pytest, async fixtures, HTTPX, isolated database state, and dependency overrides.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "tests/",
         "tests/conftest.py"
@@ -234,7 +234,7 @@
         "decisions.containerization"
       ],
       "expectedOutput": "Production Dockerfile, Docker Compose configuration, environment configuration, health checks, and container security practices.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "Dockerfile",
         "docker-compose.yml",
@@ -259,7 +259,7 @@
         "decisions.deployment"
       ],
       "expectedOutput": "Production deployment plan, runtime configuration, database migration procedure, health monitoring, scaling strategy, and CI/CD workflow.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         ".github/workflows/",
         "Dockerfile",

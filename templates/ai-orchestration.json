@@ -19,7 +19,7 @@
         "decisions.topology"
       ],
       "expectedOutput": "A clear system objective and the selected agent communication topology.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building an AI orchestration project called \"{{project.name}}\".\nThe concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\nPlease act as a Principal AI Architect and help me define the architecture:\n1. Clearly state the primary system objective.\n2. Recommend the best multi-agent topology (e.g., Hierarchical, Sequential Pipeline, or Dynamic Router/Supervisor) and explain why.\n3. Identify the core input payload and the expected final output format."
     },
@@ -36,7 +36,7 @@
         "decisions.agentRoles"
       ],
       "expectedOutput": "A detailed list of agents with their specific personas, instructions, and responsibilities.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "src/agents/prompts.ts"
       ],
@@ -54,7 +54,7 @@
         "decisions.stateSchema"
       ],
       "expectedOutput": "A defined schema (e.g., Pydantic or TypeScript interfaces) for the shared graph state.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "src/state/schema.ts"
       ],
@@ -75,7 +75,7 @@
         "decisions.framework"
       ],
       "expectedOutput": "Terminal commands to scaffold the project and the initial framework configuration code.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "package.json",
         "src/index.ts"
@@ -95,7 +95,7 @@
         "decisions.tools"
       ],
       "expectedOutput": "Code for the tool registry and specific function definitions with strongly typed schemas.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/tools/registry.ts"
       ],
@@ -114,7 +114,7 @@
         "decisions.ragStrategy"
       ],
       "expectedOutput": "Code for embedding documents, vector store connection, and the retrieval tool.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/tools/rag.ts"
       ],
@@ -135,7 +135,7 @@
         "decisions.routingLogic"
       ],
       "expectedOutput": "The core graph execution code, node functions, and conditional edge routing logic.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/graph/nodes.ts",
         "src/graph/edges.ts"
@@ -155,7 +155,7 @@
         "decisions.hitlCheckpoints"
       ],
       "expectedOutput": "Code modifying the graph to pause execution and wait for human input at specific nodes.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/graph/hitl.ts"
       ],
@@ -175,7 +175,7 @@
         "decisions.securityMeasures"
       ],
       "expectedOutput": "Security implementation guidelines, input sanitization code, and tool execution sandboxing.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/utils/security.ts"
       ],
@@ -194,7 +194,7 @@
         "decisions.localTestRunner"
       ],
       "expectedOutput": "A CLI runner script that executes the graph with mock inputs and streams the state changes.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "scripts/simulate.ts"
       ],
@@ -213,7 +213,7 @@
         "decisions.evalMetrics"
       ],
       "expectedOutput": "Evaluation scripts and scoring criteria to grade agent outputs.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "tests/evals.ts"
       ],
@@ -232,7 +232,7 @@
         "decisions.telemetry"
       ],
       "expectedOutput": "Instrumentation code to log traces, spans, and LLM calls to an external observability platform.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "src/utils/telemetry.ts"
       ],
@@ -251,7 +251,7 @@
         "decisions.workerStrategy"
       ],
       "expectedOutput": "Architecture design and setup code for a background job queue (e.g., Celery, BullMQ, or Inngest).",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "src/worker.ts"
       ],
@@ -271,7 +271,7 @@
         "decisions.deploymentConfig"
       ],
       "expectedOutput": "A `Dockerfile`, production environment checklist, and deployment platform specific configuration.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "Dockerfile",
         "docker-compose.yml"
