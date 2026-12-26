@@ -983,6 +983,41 @@ async function runTests() {
   );
   console.log('  ✔ Clipboard reading falls back to null and returns text when available.');
 
+  // A prompt copied by next is not an AI response. Reject it before any workflow writes.
+  const clipboardGuardDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-clipboard-guard-'));
+  try {
+    const preload = path.join(clipboardGuardDir, 'clipboard.cjs');
+    const cli = path.join(__dirname, '..', 'bin', 'cli.js');
+    const storage = getStorageDir(tempDir);
+    const beforeState = fs.readFileSync(path.join(storage, 'state.json'));
+    const beforeContext = fs.readFileSync(path.join(storage, 'context.json'));
+    const beforeHistory = fs.readdirSync(path.join(storage, 'history'));
+    assert.strictEqual(fs.existsSync(getSnapshotsDir(tempDir)), false);
+    for (const [flag, text] of [
+      ['--from-clipboard', res1.resolvedPrompt],
+      ['--auto', res1.resolvedPrompt.replace(/\n/g, '\r\n') + '\r\n']
+    ]) {
+      fs.writeFileSync(
+        preload,
+        'require(' + JSON.stringify(require.resolve('../lib/clipboard')) + ').readFromClipboard = async () => ' +
+          JSON.stringify(text) + ';'
+      );
+      const result = spawnSync(process.execPath, ['--require', preload, cli, 'done', flag], {
+        cwd: tempDir,
+        encoding: 'utf8',
+        timeout: 5000
+      });
+      assert.strictEqual(result.status, 1);
+      assert.match(result.stderr, /Clipboard still contains the current step prompt/);
+      assert.deepStrictEqual(fs.readFileSync(path.join(storage, 'state.json')), beforeState);
+      assert.deepStrictEqual(fs.readFileSync(path.join(storage, 'context.json')), beforeContext);
+      assert.deepStrictEqual(fs.readdirSync(path.join(storage, 'history')), beforeHistory);
+      assert.strictEqual(fs.existsSync(getSnapshotsDir(tempDir)), false);
+    }
+  } finally {
+    fs.rmSync(clipboardGuardDir, { recursive: true, force: true });
+  }
+
   // Test 4c: OSC 52 clipboard fallback for remote/headless sessions (#199)
   console.log('\n▶ Test 4c: OSC 52 Clipboard Fallback');
   const oscWrites = [];
