@@ -5240,6 +5240,66 @@ async function runTests() {
     console.log('  ✔ jump and history validate invalid and boundary step numbers.');
   });
 
+  await withInitTempDir('buildwithai-json-output-', (dir) => {
+    console.log('\n▶ Test: status --json and list --json keep stdout machine-readable (#312)');
+    // Force colour so that the no-ANSI assertions are able to fail.
+    const colorEnv = { ...process.env, FORCE_COLOR: '1' };
+    delete colorEnv.NO_COLOR;
+    const runCli = (args) =>
+      spawnSync(process.execPath, [initCliBin, ...args], {
+        cwd: dir,
+        env: colorEnv,
+        encoding: 'utf8',
+        timeout: 10000
+      });
+    const parseStdout = (result, label) => {
+      assert.strictEqual(result.status, 0, `${label} must exit 0. stderr: ${result.stderr}`);
+      assert.ok(
+        !result.stdout.includes('\u001b') && !result.stdout.includes('\\u001b'),
+        `${label} stdout must not contain ANSI codes: ${JSON.stringify(result.stdout.slice(0, 120))}`
+      );
+      return JSON.parse(result.stdout);
+    };
+
+    const templates = parseStdout(runCli(['list', '--json']), 'list --json');
+    assert.ok(
+      templates.some((template) => template.id === 'web-app'),
+      'list --json must include web-app'
+    );
+    for (const template of templates) {
+      assert.deepStrictEqual(Object.keys(template).sort(), ['description', 'id', 'stepCount', 'title']);
+    }
+
+    const uninitialized = runCli(['status', '--json']);
+    assert.strictEqual(uninitialized.status, 1, 'status --json outside a project must exit 1');
+    assert.strictEqual(uninitialized.stdout, '', 'status --json outside a project must leave stdout empty');
+    assert.match(uninitialized.stderr, /Run `npx build-with-ai init` first\./);
+
+    const initRes = runInitCli(dir, ['-y', '--name', 'Json Output']);
+    assert.strictEqual(initRes.status, 0, `init must succeed. Output: ${initCliOutput(initRes)}`);
+    saveSnapshot(1, dir);
+
+    const healthy = runCli(['status', '--json']);
+    const summary = parseStdout(healthy, 'status --json');
+    assert.strictEqual(healthy.stderr, '', 'status --json on a healthy project must not write to stderr');
+    assert.strictEqual(summary.projectName, 'Json Output');
+    assert.strictEqual(summary.templateId, 'web-app');
+    assert.strictEqual(summary.currentStep, 1);
+    assert.strictEqual(summary.totalSteps, loadState(dir).totalSteps);
+    assert.deepStrictEqual(summary.decisions, {});
+
+    for (const file of ['state.json', 'context.json']) {
+      fs.writeFileSync(path.join(getStorageDir(dir), file), '{ invalid JSON', 'utf8');
+      const recovered = runCli(['status', '--json']);
+      assert.strictEqual(parseStdout(recovered, `status --json with corrupt ${file}`).projectName, 'Json Output');
+      assert.ok(
+        recovered.stderr.includes(`${file} was corrupted and has been restored from snapshot step 1.`),
+        `the ${file} restore warning must go to stderr. stderr: ${recovered.stderr}`
+      );
+    }
+    console.log('  ✔ JSON output stays parseable and uncoloured; recovery warnings go to stderr.');
+  });
+
   // Cleanup temp dir
   fs.rmSync(tempDir, { recursive: true, force: true });
   console.log('\n🎉 ALL TESTS PASSED SUCCESSFULLY! ✅\n');
