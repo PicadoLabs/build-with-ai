@@ -9,7 +9,8 @@ const OFFICIAL_SHA256 = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb00341
 const APPENDIX = /^ {3}Copyright \d{4} \S.*$/m;
 
 const root = path.join(__dirname, '..');
-const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+// Windows checkouts may use CRLF, which would change the hash.
+const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n');
 assert.match(
   license,
   APPENDIX,
