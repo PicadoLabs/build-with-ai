@@ -64,6 +64,14 @@
     "url": "https://raw.githubusercontent.com/PicadoLabs/build-with-ai/main/templates/mobile-app.json"
   },
   {
+    "id": "nextjs-app-router",
+    "title": "Production Next.js App Router Application",
+    "description": "End-to-end workflow for designing, building, securing, testing, and deploying a production-grade Next.js App Router application with TypeScript, a database, authentication, and Server Actions.",
+    "stepCount": 12,
+    "author": "PicadoLabs",
+    "url": "https://raw.githubusercontent.com/PicadoLabs/build-with-ai/main/templates/nextjs-app-router.json"
+  },
+  {
     "id": "rest-api",
     "title": "Backend REST API Service",
     "description": "Step-by-step guidance for building, testing, securing, and deploying a production-ready REST API service.",
