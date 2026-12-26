@@ -176,6 +176,43 @@ async function runIsolatedClipboardRead(moduleSource) {
 
 async function runTests() {
   console.log('▶ Test: Model Capability Aliasing');
+  assert.deepStrictEqual(
+    Object.keys(DEFAULT_MODEL_MAPPINGS).sort(),
+    ['@fast', '@local', '@reasoning', '@standard'],
+    `Unexpected default aliases: ${Object.keys(DEFAULT_MODEL_MAPPINGS).join(', ')}`
+  );
+  // Superseded or unlisted model names (#292).
+  const outdatedModels = [
+    'Claude Opus 4.6',
+    'Claude Sonnet 4.6',
+    'Claude Haiku 4.6',
+    'GPT-5.6',
+    'Gemini 3.7 Flash',
+    'OpenAI o4',
+    'Qwen 3 Coder 32B',
+    'DeepSeek-R2'
+  ];
+  const staleDefaults = [];
+  for (const [alias, label] of Object.entries(DEFAULT_MODEL_MAPPINGS)) {
+    assert.strictEqual(typeof label, 'string', `${alias} default must be a string`);
+    // lib/mcp.js splits labels on '/' into ordered model hints.
+    const names = label.split('/').map((name) => name.trim());
+    assert.ok(names.every(Boolean), `${alias} has a blank model name: '${label}'`);
+    assert.strictEqual(new Set(names).size, names.length, `${alias} repeats a model name: '${label}'`);
+    staleDefaults.push(...names.filter((name) => outdatedModels.includes(name)).map((name) => `${alias}: ${name}`));
+  }
+  // getMappings() reads config from process.cwd(), so resolve from an empty directory.
+  const aliasDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-alias-'));
+  const aliasCwd = process.cwd();
+  try {
+    process.chdir(aliasDir);
+    const aliasStep = { id: 'alias', prompt: 'Do it.', recommendedAI: '@fast' };
+    assert.strictEqual(resolveStepPrompt(aliasStep).recommendedAI, DEFAULT_MODEL_MAPPINGS['@fast']);
+  } finally {
+    process.chdir(aliasCwd);
+    fs.rmSync(aliasDir, { recursive: true, force: true });
+  }
+  assert.deepStrictEqual(staleDefaults, [], `Outdated default models (#292): ${staleDefaults.join(', ')}`);
   assert.strictEqual(resolveModel('@reasoning'), DEFAULT_MODEL_MAPPINGS['@reasoning']);
   assert.strictEqual(resolveModel('@standard'), DEFAULT_MODEL_MAPPINGS['@standard']);
   assert.strictEqual(resolveModel('@fast'), DEFAULT_MODEL_MAPPINGS['@fast']);
@@ -3552,6 +3589,12 @@ async function runTests() {
     Object.keys(PROVIDERS).sort(),
     ['anthropic', 'deepseek', 'gemini', 'groq', 'jev', 'ollama', 'openai', 'together'],
     'All eight providers must be registered'
+  );
+
+  assert.strictEqual(
+    PROVIDERS.groq.defaultBaseUrl,
+    'https://api.groq.com/openai/v1',
+    'Groq must use the OpenAI-compatible API endpoint'
   );
   assert.strictEqual(PROVIDERS.ollama.needsKey, false, 'Ollama must not require a key');
   assert.strictEqual(PROVIDERS.openai.needsKey, true, 'OpenAI must require a key');
