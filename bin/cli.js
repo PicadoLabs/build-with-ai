@@ -1027,6 +1027,18 @@ program
     const currentStep = template.steps[currentStepNum - 1];
     const stepWrites = Array.isArray(currentStep.writes) ? currentStep.writes : [];
 
+    const useClipboard = Boolean(options.fromClipboard || options.auto);
+    const clipboardText = useClipboard ? await readFromClipboard() : null;
+    if (clipboardText) {
+      const { resolvedPrompt } = resolveStepPrompt(currentStep, context);
+      const normalize = (text) => text.replace(/\r\n/g, '\n').trim();
+      if (normalize(clipboardText) === normalize(resolvedPrompt)) {
+        logger.error('Clipboard still contains the current step prompt. Copy the AI response and try again.');
+        process.exitCode = 1;
+        return;
+      }
+    }
+
     console.log('\n' + pc.bold(pc.cyan(`Completing Step ${currentStepNum}/${totalSteps}: ${currentStep.title}`)));
     console.log();
 
@@ -1076,10 +1088,7 @@ program
     // system clipboard, save the full markdown to history/, and heuristically
     // extract the step's decision keys. Falls back to interactive prompts when
     // the clipboard is empty or unreadable.
-    const useClipboard = Boolean(options.fromClipboard || options.auto);
-    let clipboardText = null;
     if (useClipboard) {
-      clipboardText = await readFromClipboard();
       if (clipboardText) {
         const savedPath = saveHistory(currentStepNum, clipboardText);
         logger.success(`Saved clipboard response to ${savedPath}`);
