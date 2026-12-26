@@ -274,14 +274,14 @@ the command fails with the list of missing flags instead of waiting for input.
 | `npx build-with-ai export --skill` | Also generate `SKILL.md` with concise project context, workflow commands, and key decisions. |
 | `npx build-with-ai export --rules` | Sync decisions into `.cursorrules`, `.cursor/rules/project-decisions.mdc`, `.windsurfrules`, `CLAUDE.md`, `.github/copilot-instructions.md`, and `AGENTS.md` (combine with `--skill` to also generate `SKILL.md`). |
 | `npx build-with-ai export --dry-run` | Preview the export paths without writing any files. |
-| `npx build-with-ai export --force` | Overwrite existing `README.md`, `ARCHITECTURE.md`, `AGENTS.md`, and `SKILL.md`. |
+| `npx build-with-ai export --force` | Overwrite existing `README.md`, `BUILD_LOG.md`, `ARCHITECTURE.md`, `AGENTS.md`, and `SKILL.md`. |
 | `npx build-with-ai reset` | Clean `.buildwithai/` state while preserving project source code. |
 | `npx build-with-ai mcp` | Launch Model Context Protocol (MCP) stdio server. |
 
 The architecture export summarizes the recorded stack, service boundaries, and data models.
 The agent instructions export includes recorded testing commands, style rules, and restricted
 paths. Missing decisions are identified instead of being filled with guessed settings.
-Existing `AGENTS.md`, `ARCHITECTURE.md`, and `SKILL.md` files are preserved unless you use `--force`.
+Existing `BUILD_LOG.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `SKILL.md` files are preserved unless you use `--force`.
 
 ---
 

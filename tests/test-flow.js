@@ -1816,6 +1816,46 @@ async function runTests() {
   assert(!preservedPaths.includes(path.join(tempDir, 'AGENTS.md')));
   assert.strictEqual(fs.readFileSync(path.join(tempDir, 'ARCHITECTURE.md'), 'utf8'), 'My architecture notes');
   assert.strictEqual(fs.readFileSync(path.join(tempDir, 'AGENTS.md'), 'utf8'), 'My agent instructions');
+
+  const buildLogPath = path.join(tempDir, 'BUILD_LOG.md');
+  const userBuildLog = 'My own build notes';
+  fs.writeFileSync(buildLogPath, userBuildLog, 'utf8');
+  const originalBuildLogMtime = fs.statSync(buildLogPath).mtimeMs;
+  const dryRunOutput = [];
+  const originalLog = console.log;
+  console.log = (...args) => dryRunOutput.push(args.join(' '));
+  try {
+    await runExport(tempDir, { dryRun: true, interactive: false });
+  } finally {
+    console.log = originalLog;
+  }
+  assert(
+    dryRunOutput.some((line) => line.includes('BUILD_LOG.md (exists; will be preserved)')),
+    'Dry run must report that an existing BUILD_LOG.md will be preserved'
+  );
+  assert.strictEqual(fs.readFileSync(buildLogPath, 'utf8'), userBuildLog, 'Dry run must not change BUILD_LOG.md');
+  assert.strictEqual(fs.statSync(buildLogPath).mtimeMs, originalBuildLogMtime, 'Dry run must not rewrite BUILD_LOG.md');
+
+  const preservedBuildLogPaths = await runExport(tempDir, { interactive: false });
+  assert(!preservedBuildLogPaths.includes(buildLogPath), 'Preserved BUILD_LOG.md must not be reported as written');
+  assert.strictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    'Normal export must preserve an existing BUILD_LOG.md'
+  );
+
+  await runExport(tempDir, { dryRun: true, force: true, interactive: false });
+  assert.strictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    'Dry run with --force must not change BUILD_LOG.md'
+  );
+  await runExport(tempDir, { force: true, interactive: false });
+  assert.notStrictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    '--force must overwrite an existing BUILD_LOG.md'
+  );
   await runExport(tempDir, { force: true });
   assert.notStrictEqual(fs.readFileSync(path.join(tempDir, 'ARCHITECTURE.md'), 'utf8'), 'My architecture notes');
   assert.notStrictEqual(fs.readFileSync(path.join(tempDir, 'AGENTS.md'), 'utf8'), 'My agent instructions');
