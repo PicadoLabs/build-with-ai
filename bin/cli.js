@@ -1678,6 +1678,9 @@ program
 // Default action (no subcommand provided)
 // ─────────────────────────────────────────────────
 program.action(async () => {
+  if (program.args.length > 0) {
+    program.error(`error: unknown command '${program.args[0]}'`, { code: 'commander.unknownCommand' });
+  }
   displayBanner();
   console.log();
 

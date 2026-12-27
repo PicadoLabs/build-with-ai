@@ -2341,6 +2341,30 @@ async function runTests() {
         `${args[0]} should explain how to initialize`
       );
     }
+    const initializedDir = fs.mkdtempSync(path.join(uninitializedDir, 'initialized-'));
+    initState(
+      {
+        projectName: 'CLI command test',
+        templateId: 'web-app',
+        templateTitle: 'Full-Stack Web Application',
+        experienceLevel: 'Beginner',
+        projectIdea: 'Synthetic CLI test',
+        totalSteps: webAppTemplate.stepCount
+      },
+      initializedDir
+    );
+    assert.strictEqual(isInitialized(initializedDir), true);
+    for (const cwd of [uninitializedDir, initializedDir]) {
+      const unknownCommand = spawnSync(process.execPath, [cliPath, 'nxet'], {
+        cwd,
+        encoding: 'utf8',
+        input: 'n\n',
+        timeout: 5000
+      });
+      assert.strictEqual(unknownCommand.status, 1, 'Unknown commands must exit with status 1');
+      assert.match(unknownCommand.stderr, /unknown command 'nxet'/);
+      assert.doesNotMatch(unknownCommand.stdout, /Would you like to initialize|What would you like to do/);
+    }
   } finally {
     fs.rmSync(uninitializedDir, { recursive: true, force: true });
   }
