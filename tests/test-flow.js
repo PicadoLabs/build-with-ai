@@ -1846,23 +1846,44 @@ async function runTests() {
   fs.writeFileSync(logPath, fs.readFileSync(logPath, 'utf8').replace(/\n/g, '\r\n'), 'utf8');
   assert((await runExport(tempDir, { interactive: false })).includes(logPath));
 
-  // Template titles have no length or newline limit, and an interrupted export can leave an empty log.
+  // Names and titles are free text, so they can contain newlines or even the heading itself.
   const exportState = loadState(tempDir);
-  saveState({ ...exportState, templateTitle: `Custom\n${'x'.repeat(5000)}` }, tempDir);
-  await runExport(tempDir, { interactive: false });
-  assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'A long header is recognized');
-  fs.writeFileSync(logPath, '', 'utf8');
-  assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An empty log is regenerated');
+  for (const templateTitle of [
+    `Custom\n${'x'.repeat(5000)}`,
+    'Guide to # Build Log: reports',
+    'Two\n# Build Log: headings'
+  ]) {
+    saveState({ ...exportState, templateTitle }, tempDir);
+    await runExport(tempDir, { force: true });
+    assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An unusual title is recognized');
+  }
+  saveState(exportState, tempDir);
+  await runExport(tempDir, { force: true });
+  const generatedLog = fs.readFileSync(logPath, 'utf8');
+
+  saveState({ ...exportState, projectName: 'Renamed' }, tempDir);
+  assert(
+    (await runExport(tempDir, { interactive: false })).includes(logPath),
+    'A log from before a rename is refreshed'
+  );
   saveState(exportState, tempDir);
 
-  const pastedLog = `# Build Log: my notes\n\nWritten by hand\n\n${fs.readFileSync(logPath, 'utf8')}`;
-  fs.writeFileSync(logPath, pastedLog, 'utf8');
-  assert(!(await runExport(tempDir, { interactive: false })).includes(logPath), 'Notes above a pasted log are kept');
+  // An interrupted export can leave an empty log or part of the header.
+  for (const length of [0, 20, generatedLog.indexOf('Started At')]) {
+    fs.writeFileSync(logPath, generatedLog.slice(0, length), 'utf8');
+    assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An interrupted log is regenerated');
+  }
 
   const ownLog = '# Build Log: my notes\n\nWritten by hand\n';
-  fs.writeFileSync(logPath, ownLog, 'utf8');
-  assert(!(await runExport(tempDir, { interactive: false })).includes(logPath));
-  assert.strictEqual(fs.readFileSync(logPath, 'utf8'), ownLog, 'A shared heading does not make a log generated');
+  for (const content of [
+    ownLog,
+    `${ownLog}\n${generatedLog}`,
+    `${ownLog}- **Exported At:** 2026-12-27T12:00:00.000Z\n- **Completed Steps:** 1 of 4\n`
+  ]) {
+    fs.writeFileSync(logPath, content, 'utf8');
+    assert(!(await runExport(tempDir, { interactive: false })).includes(logPath));
+    assert.strictEqual(fs.readFileSync(logPath, 'utf8'), content, 'A log with only part of the header is preserved');
+  }
 
   fs.rmSync(logPath);
   await runExport(tempDir, {
