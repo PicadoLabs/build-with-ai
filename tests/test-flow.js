@@ -1878,6 +1878,7 @@ async function runTests() {
   for (const content of [
     ownLog,
     `${ownLog}\n${generatedLog}`,
+    generatedLog.replace(/(Exported At:\*\* )[^]*/, '$1not recorded\n\nWritten by hand\n'),
     `${ownLog}- **Exported At:** 2026-12-27T12:00:00.000Z\n- **Completed Steps:** 1 of 4\n`
   ]) {
     fs.writeFileSync(logPath, content, 'utf8');
