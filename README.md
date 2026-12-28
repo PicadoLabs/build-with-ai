@@ -222,6 +222,10 @@ An interactive terminal still gets the original wizard: supplied flags prefill t
 prompts, and omitted values are asked. If stdin is not a terminal and only *some* flags are passed,
 the command fails with the list of missing flags instead of waiting for input.
 
+Commands that still ask questions accept piped answers. If the input stream ends before every
+prompt is answered, the command exits with code 1 and a short message rather than a readline stack trace.
+For an unattended initialization, use `--yes` or provide all four input flags.
+
 ### CI example
 
 ```yaml
