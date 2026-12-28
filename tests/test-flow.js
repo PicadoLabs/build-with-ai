@@ -3888,16 +3888,26 @@ async function runTests() {
     const geminiFromFlag = resolveProviderConfig({ provider: 'gemini', model: 'custom-gemini-model' });
     assert.strictEqual(geminiFromFlag.model, 'custom-gemini-model', 'Explicit Gemini model must take precedence');
 
-    const deepseekDefault = resolveProviderConfig({ provider: 'deepseek' });
-    assert.strictEqual(deepseekDefault.model, 'deepseek-flash', 'DeepSeek must default to deepseek-flash');
-    const groqDefault = resolveProviderConfig({ provider: 'groq' });
-    assert.strictEqual(groqDefault.model, 'openai/gpt-oss-120b', 'Groq must default to openai/gpt-oss-120b');
-    const togetherDefault = resolveProviderConfig({ provider: 'together' });
-    assert.strictEqual(
-      togetherDefault.model,
-      'deepseek-ai/DeepSeek-V4.1-Flash',
-      'Together must default to deepseek-ai/DeepSeek-V4.1-Flash'
-    );
+    const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-defaults-'));
+    try {
+      const deepseekDefault = resolveProviderConfig({ provider: 'deepseek', cwd: isolatedDir });
+      assert.strictEqual(deepseekDefault.model, 'deepseek-flash', 'DeepSeek must default to deepseek-flash');
+      const groqDefault = resolveProviderConfig({ provider: 'groq', cwd: isolatedDir });
+      assert.strictEqual(groqDefault.model, 'openai/gpt-oss-120b', 'Groq must default to openai/gpt-oss-120b');
+      const togetherDefault = resolveProviderConfig({ provider: 'together', cwd: isolatedDir });
+      assert.strictEqual(
+        togetherDefault.model,
+        'deepseek-ai/DeepSeek-V4.1-Flash',
+        'Together must default to deepseek-ai/DeepSeek-V4.1-Flash'
+      );
+    } finally {
+      fs.rmSync(isolatedDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 500
+      });
+    }
 
     const dotenvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-dotenv-'));
     try {
@@ -4028,6 +4038,18 @@ async function runTests() {
       `Reasoning model ${model} must not send temperature`
     );
   }
+
+  calls.length = 0;
+  await chatCompletion(
+    { kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o', apiKey: 'k' },
+    messages,
+    {
+      fetchImpl: mockFetch({ choices: [{ message: { content: 'standard' } }] })
+    }
+  );
+  const standardBody = JSON.parse(calls[0].init.body);
+  assert.strictEqual(standardBody.model, 'gpt-4o');
+  assert.strictEqual(standardBody.temperature, 0.2, 'Standard OpenAI models must send the default temperature');
 
   calls.length = 0;
   await chatCompletion(
