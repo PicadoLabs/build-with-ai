@@ -56,6 +56,14 @@
     "url": "https://raw.githubusercontent.com/PicadoLabs/build-with-ai/main/templates/flutter-app.json"
   },
   {
+    "id": "go-rest-api",
+    "title": "Production Go REST API",
+    "description": "End-to-end workflow for designing, building, testing, and deploying a production-grade Go REST API with structured logging, PostgreSQL, migrations, authentication, and containerized deployment.",
+    "stepCount": 12,
+    "author": "PicadoLabs",
+    "url": "https://raw.githubusercontent.com/PicadoLabs/build-with-ai/main/templates/go-rest-api.json"
+  },
+  {
     "id": "mobile-app",
     "title": "Cross-Platform Mobile App (Expo + React Native)",
     "description": "Step-by-step workflow for planning, building, and deploying a production-ready cross-platform iOS and Android app using Expo and React Native.",
