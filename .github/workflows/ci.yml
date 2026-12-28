@@ -64,7 +64,7 @@ jobs:
         run: node .github/scripts/validate-yaml.js
 
       - name: Verify package packaging (dry run)
-        run: npm pack --dry-run
+        run: node .github/scripts/validate-package.js
 
   test-unit:
     name: Unit Tests (Node ${{ matrix.node-version }})
