@@ -1868,8 +1868,25 @@ async function runTests() {
   );
   saveState(exportState, tempDir);
 
-  // An interrupted export can leave an empty log or part of the header.
-  for (const length of [0, 20, generatedLog.indexOf('Started At')]) {
+  // New logs keep a multi-line title on one line, so they are recognized after the title changes.
+  saveState({ ...exportState, templateTitle: 'Custom\nTemplate' }, tempDir);
+  await runExport(tempDir, { interactive: false });
+  assert(fs.readFileSync(logPath, 'utf8').includes('- **Template:** Custom Template\n'));
+  saveState(exportState, tempDir);
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'A changed title is refreshed');
+
+  // Logs from earlier releases can have a multi-line title.
+  saveState({ ...exportState, templateTitle: 'Custom\nTemplate' }, tempDir);
+  fs.writeFileSync(logPath, generatedLog.replace(/(Template:\*\* ).*/, '$1Custom\nTemplate'), 'utf8');
+  assert(
+    (await runExport(tempDir, { interactive: false })).includes(logPath),
+    'An earlier multi-line log is refreshed'
+  );
+  saveState(exportState, tempDir);
+
+  // An interrupted export can leave an empty log, or one cut off after the start time that identifies it.
+  const exportedAt = generatedLog.indexOf('- **Exported At:** ');
+  for (const length of [0, exportedAt + 24, generatedLog.indexOf('Completed Steps:** ') + 20]) {
     fs.writeFileSync(logPath, generatedLog.slice(0, length), 'utf8');
     assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An interrupted log is regenerated');
   }
@@ -1877,6 +1894,8 @@ async function runTests() {
   const ownLog = '# Build Log: my notes\n\nWritten by hand\n';
   for (const content of [
     ownLog,
+    generatedLog.split('\n')[0],
+    generatedLog.slice(0, exportedAt),
     `${ownLog}\n${generatedLog}`,
     generatedLog.replace(/(Exported At:\*\* )[^]*/, '$1not recorded\n\nWritten by hand\n'),
     `${ownLog}- **Exported At:** 2026-12-27T12:00:00.000Z\n- **Completed Steps:** 1 of 4\n`
@@ -1895,6 +1914,16 @@ async function runTests() {
     }
   });
   assert.strictEqual(fs.readFileSync(logPath, 'utf8'), ownLog, 'A log created during the README prompt is preserved');
+
+  // Root can open any file, so the read-only case only applies to other users.
+  if (process.platform !== 'win32' && process.getuid() !== 0) {
+    fs.writeFileSync(logPath, generatedLog, 'utf8');
+    fs.chmodSync(logPath, 0o444);
+    const readOnlyExport = exportCli();
+    assert.strictEqual(readOnlyExport.status, 0, 'A read-only log does not stop the export');
+    assert.match(readOnlyExport.stdout, /BUILD_LOG\.md could not be opened for updating \(EACCES\); preserving it/);
+    fs.chmodSync(logPath, 0o644);
+  }
 
   if (process.platform !== 'win32') {
     fs.rmSync(logPath);
