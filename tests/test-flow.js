@@ -3073,13 +3073,18 @@ async function runTests() {
       }
       if (previousDeepseekKey === undefined) delete process.env.DEEPSEEK_API_KEY;
       else process.env.DEEPSEEK_API_KEY = previousDeepseekKey;
-      fs.rmSync(scopedDir, { recursive: true, force: true });
+      fs.rmSync(scopedDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 500
+      });
     }
   }
 
   // Test 14: safePrompt cancels cleanly with exit status 130 on Ctrl+C
   console.log('\\n Test 14: safePrompt Ctrl+C handling');
-  const safePromptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-safeprompt-'));
+  const safePromptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-safe-prompt-'));
   try {
     // Spawns a child process so safePrompt's process.exit(130) does not kill
     // this test runner. The child monkey-patches inquirer.prompt to simulate
@@ -3993,11 +3998,10 @@ async function runTests() {
   assert.strictEqual(calls[0].init.headers.authorization, 'Bearer k');
   assert.strictEqual(JSON.parse(calls[0].init.body).model, 'gpt-6-luna');
   assert.strictEqual(
-    JSON.parse(calls[0].init.body).temperature,
-    0.2,
-    'Standard OpenAI models still send the default temperature'
+    Object.prototype.hasOwnProperty.call(JSON.parse(calls[0].init.body), 'temperature'),
+    false,
+    'OpenAI gpt-6-luna must not send temperature'
   );
-
   for (const model of ['o1', 'o1-mini', 'o1-preview', 'o3-mini']) {
     calls.length = 0;
     await chatCompletion({ kind: 'openai', baseUrl: 'https://api.openai.com/v1', model, apiKey: 'k' }, messages, {
