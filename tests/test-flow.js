@@ -1833,6 +1833,11 @@ async function runTests() {
     dryRunOutput.some((line) => line.includes('BUILD_LOG.md (exists; will be preserved)')),
     'Dry run must report that an existing BUILD_LOG.md will be preserved'
   );
+  assert.strictEqual(
+    dryRunOutput.filter((line) => line.includes('BUILD_LOG.md')).length,
+    1,
+    'Dry run must list the existing BUILD_LOG.md exactly once'
+  );
   assert.strictEqual(fs.readFileSync(buildLogPath, 'utf8'), userBuildLog, 'Dry run must not change BUILD_LOG.md');
   assert.strictEqual(fs.statSync(buildLogPath).mtimeMs, originalBuildLogMtime, 'Dry run must not rewrite BUILD_LOG.md');
 
@@ -1844,7 +1849,16 @@ async function runTests() {
     'Normal export must preserve an existing BUILD_LOG.md'
   );
 
-  await runExport(tempDir, { dryRun: true, force: true, interactive: false });
+  dryRunOutput.length = 0;
+  console.log = (...args) => dryRunOutput.push(args.join(' '));
+  try {
+    await runExport(tempDir, { dryRun: true, force: true, interactive: false });
+  } finally {
+    console.log = originalLog;
+  }
+  const forcedBuildLogLines = dryRunOutput.filter((line) => line.includes('BUILD_LOG.md'));
+  assert.strictEqual(forcedBuildLogLines.length, 1, 'Forced dry run must list BUILD_LOG.md exactly once');
+  assert(!forcedBuildLogLines[0].includes('preserved'), 'Forced dry run must not claim BUILD_LOG.md is preserved');
   assert.strictEqual(
     fs.readFileSync(buildLogPath, 'utf8'),
     userBuildLog,
