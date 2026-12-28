@@ -1842,6 +1842,37 @@ async function runTests() {
   assert((await runExport(tempDir, { interactive: false })).includes(logPath));
   assert(!fs.readFileSync(logPath, 'utf8').includes('stale entry'), 'A generated log is refreshed without --force');
 
+  // Git can check a generated log out with CRLF line endings; it is still a generated log.
+  fs.writeFileSync(logPath, fs.readFileSync(logPath, 'utf8').replace(/\n/g, '\r\n'), 'utf8');
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath));
+
+  const ownLog = '# Build Log: my notes\n\nWritten by hand\n';
+  fs.writeFileSync(logPath, ownLog, 'utf8');
+  assert(!(await runExport(tempDir, { interactive: false })).includes(logPath));
+  assert.strictEqual(fs.readFileSync(logPath, 'utf8'), ownLog, 'A shared heading does not make a log generated');
+
+  fs.rmSync(logPath);
+  await runExport(tempDir, {
+    interactive: true,
+    prompt: async () => {
+      fs.writeFileSync(logPath, ownLog, 'utf8');
+      return { action: 'fallback' };
+    }
+  });
+  assert.strictEqual(fs.readFileSync(logPath, 'utf8'), ownLog, 'A log created during the README prompt is preserved');
+
+  if (process.platform !== 'win32') {
+    fs.rmSync(logPath);
+    assert.strictEqual(spawnSync('mkfifo', [logPath]).status, 0);
+    const pipeExport = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'export'], {
+      cwd: tempDir,
+      encoding: 'utf8',
+      timeout: 30000
+    });
+    assert.strictEqual(pipeExport.status, 0, 'Export does not block on a named pipe');
+  }
+  fs.rmSync(logPath);
+
   await runExport(tempDir, { outDir: 'export-preview', interactive: false });
   assert(fs.existsSync(path.join(tempDir, 'export-preview', 'ARCHITECTURE.md')));
   assert(fs.existsSync(path.join(tempDir, 'export-preview', 'AGENTS.md')));
