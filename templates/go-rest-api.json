@@ -50,8 +50,8 @@
       "writes": ["decisions.schemaDesign", "decisions.migrationStrategy"],
       "expectedOutput": "SQL migration files (up/down), table definitions with constraints and indexes, and migration commands.",
       "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["migrations/", "migrations/000001_init.up.sql", "migrations/000001_init.down.sql"],
-      "prompt": "Design the PostgreSQL database schema for \"{{project.name}}\" covering: {{decisions.coreResources}}.\nUse the migration tooling from this stack: {{decisions.techStack}}.\n\n1. Define tables, primary keys, foreign keys, unique constraints, timestamps, and indexes for frequent queries.\n2. Write the initial up and down migration files in golang-migrate compatible format.\n3. Explain how migrations run locally, in CI, and before the API starts in production, and why migrations stay separate from application startup.\n4. Include seed data or a repeatable seeding command for local testing."
+      "targetFiles": ["migrations/"],
+      "prompt": "Design the PostgreSQL database schema for \"{{project.name}}\" covering: {{decisions.coreResources}}.\nUse the migration tooling from this stack: {{decisions.techStack}}.\n\n1. Define tables, primary keys, foreign keys, unique constraints, timestamps, and indexes for frequent queries.\n2. Write the initial up and down migration files using the exact format and naming conventions of the migration tool selected in {{decisions.techStack}} (for example, paired `.up.sql`/`.down.sql` files for golang-migrate, or `-- +goose Up`/`-- +goose Down` files for goose).\n3. Explain how migrations run locally, in CI, and before the API starts in production, and why migrations stay separate from application startup.\n4. Include seed data or a repeatable seeding command for local testing."
     },
     {
       "id": "step-05-repository-layer",
