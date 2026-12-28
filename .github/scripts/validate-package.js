@@ -1,8 +1,20 @@
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const cliSource = fs.readFileSync(path.join(__dirname, '..', '..', 'bin', 'cli.js'), 'utf8');
+const cliLibModules = [
+  ...new Set(
+    [...cliSource.matchAll(/require\(['"]\.\.\/lib\/([^'"]+)['"]\)/g)].map(
+      (m) => `lib/${m[1].endsWith('.js') ? m[1] : `${m[1]}.js`}`
+    )
+  )
+];
 
 const required = [
   'bin/cli.js',
-  'lib/state.js',
+  'templates/web-app.json',
+  ...cliLibModules,
   'package.json',
   'README.md',
   'LICENSE',
@@ -26,8 +38,8 @@ if (!entry || !Array.isArray(entry.files)) {
 }
 const paths = new Set(entry.files.map(({ path }) => path));
 const missing = required.filter((path) => !paths.has(path));
-if (![...paths].some((path) => path.startsWith('templates/') && path.endsWith('.json'))) {
-  missing.push('templates/*.json');
+if (![...paths].some((p) => p.startsWith('templates/') && p.endsWith('.json') && p !== 'templates/index.json')) {
+  missing.push('templates/*.json (excluding index.json)');
 }
 
 const unexpected = [...paths].filter((path) => {
