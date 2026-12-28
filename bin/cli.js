@@ -37,10 +37,12 @@ const { runInit } = require('../lib/init');
 const { runValidate } = require('../lib/validate');
 const { scaffoldTemplateFile, lintTemplateFile } = require('../lib/template');
 const { runResume } = require('../lib/resume');
-const { runExport } = require('../lib/export');
+const { runExport, runSkillExport } = require('../lib/export');
 const { runRulesExport } = require('../lib/rules');
 const { buildStatusSummary } = require('../lib/status');
 const { DEFAULT_PORT, startDashboardServer, openBrowser } = require('../lib/dashboard');
+const { parseFileBlocks } = require('../lib/aiClient');
+const { detectSlopMarkers } = require('../lib/stepRunner');
 const logger = require('../lib/logger');
 
 const program = new Command();
@@ -178,7 +180,10 @@ program
   .option('--name <string>', 'Project name for non-interactive initialization')
   .option('--level <level>', 'Experience level: Beginner, Intermediate, or Experienced')
   .option('--idea <string>', 'One-line project idea / problem description')
-  .option('--rules', 'Sync editor rule files (.cursorrules, .windsurfrules, CLAUDE.md) from context.json after init')
+  .option(
+    '--rules',
+    'Sync editor rule files (.cursorrules, .windsurfrules, CLAUDE.md, AGENTS.md) from context.json after init'
+  )
   .action(async (options) => {
     await runInit({ ...options, nonInteractive: !process.stdin.isTTY });
     if (options.rules) {
@@ -422,27 +427,20 @@ async function runAutonomousStep({ state, context, totalSteps, currentStepNum, r
   }
 
   let response = await callModel(null);
-
-  // Snapshot state.json + context.json BEFORE this step's files, decisions
-  // and advance are recorded, so `npx build-with-ai undo` can roll back
-  // steps completed via `next --run` too (#182). Mirrors `done` and the MCP
-  // complete_step tool; taken only once the AI response arrived, so a
-  // failed request leaves no snapshot for a step that never completed.
-  saveSnapshot(currentStepNum);
-
-  // 1. File blocks → preview (with --review) → safe write.
-  // targetFiles lets the parser accept extension-less declared targets
-  // (e.g. Dockerfile) while still rejecting language-tagged fences (#134).
   const cwd = process.cwd();
   let plan;
   let apply = true;
   let result;
+  let snapshotSaved = false;
   for (let attempt = 0; ; attempt++) {
     plan = planStepResponse(cwd, response, targetFiles);
     // Blocks without a closing fence are truncated: warn and never write
     // partial content to disk (#213).
     for (const truncatedPath of plan.truncated) {
       logger.warn(`Skipping truncated file block "${truncatedPath}" (missing closing fence) — not written.`);
+    }
+    for (const warning of plan.slopWarnings) {
+      logger.warn(`Possible slop marker (${warning.marker}) in "${warning.path}:${warning.line}": ${warning.snippet}`);
     }
     if (plan.blocks.length === 0) {
       logger.warn('The AI response contained no file blocks.');
@@ -469,13 +467,19 @@ async function runAutonomousStep({ state, context, totalSteps, currentStepNum, r
       }
       if (!apply) {
         console.log(pc.dim('File changes discarded.'));
+        return;
       }
     }
 
-    // No verification requested, or the review rejected the changes:
-    // finalize exactly like `next --run` always has (decisions, history,
-    // advance) and stop.
-    if (!verifyCommand || !apply) {
+    // Save the pre-step state once, after review approval and before
+    // any files are written. Retain it for verification rollback (#182).
+    if (!snapshotSaved) {
+      saveSnapshot(currentStepNum);
+      snapshotSaved = true;
+    }
+
+    // Without verification, apply and finalize the response immediately.
+    if (!verifyCommand) {
       result = applyStepResponse({
         cwd,
         state,
@@ -938,7 +942,13 @@ async function runUiCommand(options = {}) {
 async function runExportCommand(options = {}) {
   requireInitializedProject();
   if (options.rules) {
-    if ((await runRulesExport(process.cwd(), options)) === false) process.exitCode = 1;
+    if ((await runRulesExport(process.cwd(), options)) === false) {
+      process.exitCode = 1;
+      return;
+    }
+    if (options.skill && (await runSkillExport(process.cwd(), options)) === false) {
+      process.exitCode = 1;
+    }
     return;
   }
   if ((await runExport(process.cwd(), options)) === false) process.exitCode = 1;
@@ -1079,6 +1089,17 @@ program
     }
 
     if (clipboardText) {
+      try {
+        const targetFiles = Array.isArray(currentStep?.targetFiles) ? currentStep.targetFiles : undefined;
+        const slopWarnings = detectSlopMarkers(parseFileBlocks(clipboardText, targetFiles));
+        for (const warning of slopWarnings) {
+          logger.warn(
+            `Possible slop marker (${warning.marker}) in "${warning.path}:${warning.line}": ${warning.snippet}`
+          );
+        }
+      } catch {
+        // Slop marker warnings are advisory and must not break done --from-clipboard.
+      }
       const { found, missing } = parseDecisions(clipboardText, stepWrites);
       const extractedKeys = Object.keys(found);
 
@@ -1467,11 +1488,12 @@ program
   .description('Export project, architecture, and agent documentation (or editor rule files with --rules).')
   .option(
     '--rules',
-    'Sync editor rule files (.cursorrules, .cursor/rules/project-decisions.mdc, .windsurfrules, CLAUDE.md, .github/copilot-instructions.md) from context.json'
+    'Sync editor rule files (.cursorrules, .cursor/rules/project-decisions.mdc, .windsurfrules, CLAUDE.md, .github/copilot-instructions.md, AGENTS.md) from context.json'
   )
+  .option('--skill', 'Generate SKILL.md with concise project context, workflow commands, and key decisions')
   .option('--dry-run', 'Show which files would be generated without writing them')
   .option('-o, --out-dir <path>', 'Write documentation to a custom output directory')
-  .option('-f, --force', 'Overwrite existing README.md, ARCHITECTURE.md, and AGENTS.md')
+  .option('-f, --force', 'Overwrite existing README.md, ARCHITECTURE.md, AGENTS.md, and SKILL.md')
   .action(async (options) => {
     await runExportCommand(options);
   });
@@ -1656,6 +1678,9 @@ program
 // Default action (no subcommand provided)
 // ─────────────────────────────────────────────────
 program.action(async () => {
+  if (program.args.length > 0) {
+    program.error(`error: unknown command '${program.args[0]}'`, { code: 'commander.unknownCommand' });
+  }
   displayBanner();
   console.log();
 

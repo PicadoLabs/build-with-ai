@@ -72,6 +72,34 @@ function runWithMockAi(args, dir, preload) {
   });
 }
 
+function mockReviewPreload(dir, replies) {
+  const preload = mockAiPreload(dir, replies);
+  const source =
+    fs.readFileSync(preload, 'utf8') +
+    `
+const Module = require('module');
+const originalLoad = Module._load;
+
+Module._load = function(request, parent, isMain) {
+  if (request === 'inquirer') {
+    return {
+      prompt: async (questions) => {
+        const reviewQuestion = questions.find((question) => question.name === 'apply');
+        if (!reviewQuestion) {
+          throw new Error('Unexpected interactive prompt');
+        }
+        return { apply: false };
+      }
+    };
+  }
+
+  return originalLoad.call(this, request, parent, isMain);
+};
+`;
+  fs.writeFileSync(preload, source, 'utf8');
+  return preload;
+}
+
 const brokenReply = [
   'First attempt — still broken.',
   '',
@@ -225,6 +253,41 @@ function runTests() {
     console.log('  ✔ Invalid --max-retries fails fast.');
   } finally {
     fs.rmSync(badDir, { recursive: true, force: true });
+  }
+
+  // End to end: rejecting reviewed changes cancels the step completely.
+  const rejectedDir = freshProject();
+  try {
+    const preload = mockReviewPreload(rejectedDir, [brokenReply]);
+    const result = runWithMockAi(['next', '--run', '--review', '--provider', 'ollama'], rejectedDir, preload);
+
+    const output = `${result.stdout || ''}${result.stderr || ''}`;
+    assert.strictEqual(result.status, 0, output);
+    assert(output.includes('File changes discarded.'), 'The rejection is reported');
+    assert(!output.includes('Step 1 complete:'), 'A rejected step is not reported as complete');
+
+    const state = loadState(rejectedDir);
+    assert.strictEqual(state.currentStep, 1, 'The current step does not advance');
+    assert.deepStrictEqual(state.completedSteps, [], 'The step is not marked completed');
+
+    const context = loadContext(rejectedDir);
+    assert.strictEqual(context.decisions.database, undefined, 'Rejected decisions are not recorded');
+
+    assert(
+      !fs.existsSync(path.join(rejectedDir, '.buildwithai', 'history', 'step-01.md')),
+      'Rejected response is not saved to history'
+    );
+
+    assert(!fs.existsSync(path.join(rejectedDir, 'src', 'app.js')), 'Rejected file changes are not written');
+
+    assert(
+      !fs.existsSync(path.join(rejectedDir, '.buildwithai', 'snapshots', 'step-01.json')),
+      'A rejected step does not leave an undo snapshot'
+    );
+
+    console.log('  ✔ Rejecting reviewed changes cancels the step without side effects.');
+  } finally {
+    fs.rmSync(rejectedDir, { recursive: true, force: true });
   }
 
   console.log('Verification loop tests passed.');

@@ -28,7 +28,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 26.x
 
       - name: Validate PR Title & No-Emoji Standard
         run: node .github/scripts/validate-pr-title.js "${{ github.event.pull_request.title }}"
@@ -48,7 +48,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 26.x
           cache: 'npm'
 
       - name: Install dependencies
@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [18.x, 20.x, 22.x]
+        node-version: [22.x, 24.x, 26.x]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -90,7 +90,7 @@ jobs:
         run: npm test
 
   test-e2e:
-    name: End-to-End Test (Node 20.x)
+    name: End-to-End Test (Node 26.x)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -99,7 +99,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 26.x
           cache: 'npm'
 
       - name: Install dependencies
