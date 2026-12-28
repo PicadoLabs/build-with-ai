@@ -1846,6 +1846,19 @@ async function runTests() {
   fs.writeFileSync(logPath, fs.readFileSync(logPath, 'utf8').replace(/\n/g, '\r\n'), 'utf8');
   assert((await runExport(tempDir, { interactive: false })).includes(logPath));
 
+  // Template titles have no length or newline limit, and an interrupted export can leave an empty log.
+  const exportState = loadState(tempDir);
+  saveState({ ...exportState, templateTitle: `Custom\n${'x'.repeat(5000)}` }, tempDir);
+  await runExport(tempDir, { interactive: false });
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'A long header is recognized');
+  fs.writeFileSync(logPath, '', 'utf8');
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An empty log is regenerated');
+  saveState(exportState, tempDir);
+
+  const pastedLog = `# Build Log: my notes\n\nWritten by hand\n\n${fs.readFileSync(logPath, 'utf8')}`;
+  fs.writeFileSync(logPath, pastedLog, 'utf8');
+  assert(!(await runExport(tempDir, { interactive: false })).includes(logPath), 'Notes above a pasted log are kept');
+
   const ownLog = '# Build Log: my notes\n\nWritten by hand\n';
   fs.writeFileSync(logPath, ownLog, 'utf8');
   assert(!(await runExport(tempDir, { interactive: false })).includes(logPath));
