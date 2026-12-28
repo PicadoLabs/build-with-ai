@@ -19,7 +19,12 @@ const report = JSON.parse(
     shell: process.platform === 'win32'
   })
 );
-const paths = new Set(report[0].files.map(({ path }) => path));
+const entry = Array.isArray(report) ? report[0] : report && Object.values(report)[0];
+if (!entry || !Array.isArray(entry.files)) {
+  console.error('Unexpected npm pack --json output format.');
+  process.exit(1);
+}
+const paths = new Set(entry.files.map(({ path }) => path));
 const missing = required.filter((path) => !paths.has(path));
 if (![...paths].some((path) => path.startsWith('templates/') && path.endsWith('.json'))) {
   missing.push('templates/*.json');
