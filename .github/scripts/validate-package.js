@@ -12,8 +12,12 @@ const required = [
 const allowedFiles = new Set(['package.json', 'README.md', 'LICENSE', 'CHANGELOG.md', 'CONTRIBUTING.md']);
 const allowedDirs = new Set(['bin', 'lib', 'templates']);
 
+const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const report = JSON.parse(
-  execFileSync('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], { encoding: 'utf8' })
+  execFileSync(npmCommand, ['pack', '--dry-run', '--ignore-scripts', '--json'], {
+    encoding: 'utf8',
+    shell: process.platform === 'win32'
+  })
 );
 const paths = new Set(report[0].files.map(({ path }) => path));
 const missing = required.filter((path) => !paths.has(path));
