@@ -1493,7 +1493,7 @@ program
   .option('--skill', 'Generate SKILL.md with concise project context, workflow commands, and key decisions')
   .option('--dry-run', 'Show which files would be generated without writing them')
   .option('-o, --out-dir <path>', 'Write documentation to a custom output directory')
-  .option('-f, --force', 'Overwrite existing README.md, ARCHITECTURE.md, AGENTS.md, and SKILL.md')
+  .option('-f, --force', 'Overwrite existing README.md, BUILD_LOG.md, ARCHITECTURE.md, AGENTS.md, and SKILL.md')
   .action(async (options) => {
     await runExportCommand(options);
   });
