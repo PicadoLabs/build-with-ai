@@ -3852,6 +3852,9 @@ async function runTests() {
     'GEMINI_API_KEY',
     'GEMINI_MODEL',
     'DEEPSEEK_API_KEY',
+    'DEEPSEEK_MODEL',
+    'GROQ_MODEL',
+    'TOGETHER_MODEL',
     'BUILD_WITH_AI_PROVIDER'
   ]) {
     savedEnv[key] = process.env[key];
@@ -3884,6 +3887,17 @@ async function runTests() {
     assert.strictEqual(geminiDefault.model, 'gemini-4-hydrogen', 'Gemini must default to a supported model');
     const geminiFromFlag = resolveProviderConfig({ provider: 'gemini', model: 'custom-gemini-model' });
     assert.strictEqual(geminiFromFlag.model, 'custom-gemini-model', 'Explicit Gemini model must take precedence');
+
+    const deepseekDefault = resolveProviderConfig({ provider: 'deepseek' });
+    assert.strictEqual(deepseekDefault.model, 'deepseek-flash', 'DeepSeek must default to deepseek-flash');
+    const groqDefault = resolveProviderConfig({ provider: 'groq' });
+    assert.strictEqual(groqDefault.model, 'openai/gpt-oss-120b', 'Groq must default to openai/gpt-oss-120b');
+    const togetherDefault = resolveProviderConfig({ provider: 'together' });
+    assert.strictEqual(
+      togetherDefault.model,
+      'deepseek-ai/DeepSeek-V4.1-Flash',
+      'Together must default to deepseek-ai/DeepSeek-V4.1-Flash'
+    );
 
     const dotenvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-dotenv-'));
     try {
@@ -4102,6 +4116,18 @@ async function runTests() {
     128000,
     'Namespaced hosted model ids match on their last segment'
   );
+  assert.deepStrictEqual(resolveContextWindow({ provider: 'groq', model: 'openai/gpt-oss-120b' }), {
+    tokens: 131072,
+    source: 'model'
+  });
+  assert.deepStrictEqual(resolveContextWindow({ provider: 'together', model: 'deepseek-ai/DeepSeek-V4.1-Flash' }), {
+    tokens: 1000000,
+    source: 'model'
+  });
+  assert.deepStrictEqual(resolveContextWindow({ provider: 'deepseek', model: 'deepseek-flash' }), {
+    tokens: 64000,
+    source: 'model'
+  });
   assert.deepStrictEqual(resolveContextWindow({ provider: 'openai', model: 'some-future-model' }), {
     tokens: 128000,
     source: 'provider-default'
