@@ -32,7 +32,7 @@ All contributors and maintainers are expected to adhere to professional open-sou
 ---
 
 ## 3. Prerequisites & Local Setup
-- **Node.js**: Node 18 LTS or newer (tested against Node 18.x, 20.x, and 22.x).
+- **Node.js**: Node.js 22 or newer (CI tests Node.js 22.x, 24.x, and 26.x).
 - **npm**: npm 8 or newer.
 - **Git**: Installed and configured.
 

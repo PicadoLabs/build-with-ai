@@ -1,0 +1,271 @@
+{
+  "id": "nextjs-app-router",
+  "type": "nextjs-app-router",
+  "title": "Production Next.js App Router Application",
+  "description": "End-to-end workflow for designing, building, securing, testing, and deploying a production-grade Next.js App Router application with TypeScript, a database, authentication, and Server Actions.",
+  "stepCount": 12,
+  "steps": [
+    {
+      "id": "step-01-product-scope",
+      "phase": "Discovery",
+      "title": "Product Scope & MVP Boundaries",
+      "goal": "Define who the application serves, the value it delivers, and what stays out of the first version.",
+      "requires": [
+        "project.name",
+        "project.idea",
+        "project.experienceLevel"
+      ],
+      "writes": [
+        "decisions.targetAudience",
+        "decisions.coreValueProp",
+        "decisions.mvpFeatures",
+        "decisions.nonGoals"
+      ],
+      "expectedOutput": "A user persona, a two-sentence value proposition, 3 to 5 MVP features, and a list of non-goals.",
+      "recommendedAI": "@reasoning",
+      "targetFiles": [],
+      "prompt": "I am building a Next.js App Router application called \"{{project.name}}\".\nThe project concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\nAct as a Senior Product Engineer and scope the first production release:\n1. Describe the primary user persona and the problem they have today.\n2. Write a two-sentence value proposition.\n3. List 3 to 5 MVP features as user stories with acceptance criteria.\n4. List what is explicitly out of scope for version one.\n5. Identify which data is public, which belongs to a single user, and which is shared by a team or role.\n6. Name the riskiest assumption and how to test it early.\nEnd with a fenced code block tagged decisions holding a JSON object with the keys decisions.targetAudience, decisions.coreValueProp, decisions.mvpFeatures and decisions.nonGoals, each a short plain-text string."
+    },
+    {
+      "id": "step-02-tech-stack",
+      "phase": "Tech Stack",
+      "title": "Rendering, Data, Auth & Hosting Choices",
+      "goal": "Choose a maintainable stack and hosting target that match the MVP and the developer experience level.",
+      "requires": [
+        "project.name",
+        "project.experienceLevel",
+        "decisions.targetAudience",
+        "decisions.coreValueProp",
+        "decisions.mvpFeatures",
+        "decisions.nonGoals"
+      ],
+      "writes": [
+        "decisions.frontendStack",
+        "decisions.backendStack",
+        "decisions.database",
+        "decisions.authProvider",
+        "decisions.deploymentPlatform"
+      ],
+      "expectedOutput": "A chosen stack with a short rationale per choice, the current stable versions used, and a hosting target.",
+      "recommendedAI": "@reasoning",
+      "targetFiles": [],
+      "prompt": "Choose the technology stack for \"{{project.name}}\" (experience level: {{project.experienceLevel}}).\nThe audience is {{decisions.targetAudience}} and the value proposition is {{decisions.coreValueProp}}.\nMVP features: {{decisions.mvpFeatures}}\nNon-goals: {{decisions.nonGoals}}\nThe frontend and backend both live in one Next.js App Router application with TypeScript.\nUse current stable releases that support each other (compare their peer dependency ranges, since the newest major of one package may not fit the rest), check their documentation before recommending an API, and state the versions you chose.\n1. Pick the rendering approach for each kind of page (prerendered, rendered per request, or streamed).\n2. Pick the styling and component approach.\n3. Pick the database and ORM or query builder.\n4. Pick a maintained authentication library or hosted provider. Do not design custom password or session cryptography.\n5. Pick the hosting target (managed platform, Node.js server, or container) and explain the trade-offs.\nEnd with a fenced code block tagged decisions holding a JSON object with the keys decisions.frontendStack, decisions.backendStack, decisions.database, decisions.authProvider and decisions.deploymentPlatform, each a short plain-text string."
+    },
+    {
+      "id": "step-03-project-setup",
+      "phase": "Setup",
+      "title": "Scaffolding, TypeScript, Lint & Environment",
+      "goal": "Create the application without disturbing the workflow state, with strict typing and validated configuration.",
+      "requires": [
+        "project.name",
+        "decisions.frontendStack",
+        "decisions.backendStack"
+      ],
+      "writes": [
+        "decisions.folderStructure",
+        "decisions.codingStyle",
+        "decisions.lintCommand",
+        "decisions.buildCommand"
+      ],
+      "expectedOutput": "A scaffolded app with strict TypeScript, working lint and build scripts, and validated environment variables.",
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "package.json",
+        "tsconfig.json",
+        "next.config.ts",
+        ".gitignore",
+        ".env.example"
+      ],
+      "prompt": "Set up \"{{project.name}}\" with {{decisions.frontendStack}} and {{decisions.backendStack}}.\n1. The project root holds this workflow in .buildwithai/. Never delete, rename or move it. create-next-app refuses a directory containing it, so if no app exists yet, run the latest create-next-app, with flags that match the stack above, into a new subdirectory named after the project (lowercase, hyphens), skipping install and git init. Copy its contents, including dotfiles, into the root without overwriting existing files (merge .gitignore), remove the subdirectory, then install. If the project is not in a git repository yet, run git init in the root.\n2. Enable TypeScript strict mode and state whether you use a src/ directory.\n3. Lint with ESLint or Biome through package.json scripts; the next lint command no longer exists.\n4. Validate server environment variables with a schema, without making the build need runtime secrets.\n5. Commit .env.example with placeholders. Keep real env files, including .buildwithai/.env, ignored. If .gitignore ignores .env*, add !.env.example after that rule.\n6. Propose the folder layout and coding conventions.\nEnd with a fenced code block tagged decisions holding a JSON object with the keys decisions.folderStructure, decisions.codingStyle, decisions.lintCommand and decisions.buildCommand, each a short plain-text string."
+    },
+    {
+      "id": "step-04-database-schema",
+      "phase": "Database",
+      "title": "Schema, Constraints, Migrations & Seed Data",
+      "goal": "Model the data with database-enforced integrity and a repeatable, versioned way to change it.",
+      "requires": [
+        "project.name",
+        "decisions.database",
+        "decisions.authProvider",
+        "decisions.mvpFeatures",
+        "decisions.nonGoals"
+      ],
+      "writes": [
+        "decisions.dataModels",
+        "decisions.migrationStrategy"
+      ],
+      "expectedOutput": "ORM schema, versioned migration files, an idempotent seed script, and a server-only database client.",
+      "recommendedAI": "@standard",
+      "targetFiles": [],
+      "prompt": "Design the database layer for \"{{project.name}}\" using {{decisions.database}}.\nMVP features: {{decisions.mvpFeatures}}\nStay out of scope on: {{decisions.nonGoals}}\nCheck the installed ORM version and its documentation first, then use the commands and file layout that version expects.\n1. Define the schema with primary keys, foreign keys, unique and check constraints, and timestamps.\n2. Give every user-owned or tenant-owned record an owner column that queries filter on. Authentication uses {{decisions.authProvider}}: if it keeps users in this database, generate its tables now and reference its user table; otherwise store its user ID.\n3. Add indexes for the queries the MVP features need, including pagination.\n4. Create the first versioned migration and commit it. Do not push schema changes straight to production.\n5. Write an idempotent seed script for development and test data only. It runs outside Next.js, where importing a server-only module fails unless Node.js runs with --conditions=react-server.\n6. Create a server-only database client that reuses connections and survives hot reload.\nEnd with a fenced code block tagged decisions holding a JSON object with the keys decisions.dataModels and decisions.migrationStrategy, each a short plain-text string."
+    },
+    {
+      "id": "step-05-authentication",
+      "phase": "Authentication",
+      "title": "Sessions, Data Access Layer & Authorization",
+      "goal": "Authenticate users and enforce authorization next to the data, not at the edge of the request.",
+      "requires": [
+        "project.name",
+        "decisions.authProvider",
+        "decisions.dataModels",
+        "decisions.folderStructure"
+      ],
+      "writes": [
+        "decisions.authStrategy"
+      ],
+      "expectedOutput": "Sign-up, sign-in and sign-out flows, a server-only data access layer, and authorization rules per resource.",
+      "recommendedAI": "@reasoning",
+      "targetFiles": [],
+      "prompt": "Implement authentication for \"{{project.name}}\" with {{decisions.authProvider}}.\nData models: {{decisions.dataModels}}\nFolder layout: {{decisions.folderStructure}}\nFollow the current documentation of the library for the installed Next.js version.\n1. Build sign-up, sign-in and sign-out with HttpOnly, Secure, SameSite session cookies, and rate limit them. If limits use the client IP, read it only from a header your own proxy or host sets, because clients can forge X-Forwarded-For.\n2. Create a data access layer marked server-only that reads the session, checks ownership or role, and returns only the fields the caller needs.\n3. Check authorization inside every Server Action, route handler and data access function. A hidden button or a layout check is not protection, because layouts do not re-run on navigation.\n4. Use proxy.ts (it replaces middleware.ts) only for optimistic redirects, never as the authorization boundary.\n5. Await cookies() and headers(), which are async.\n6. Write an access table listing who may read and change each resource.\n7. Begin the authStrategy value with the name of the chosen library or provider.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.authStrategy, as a short plain-text string."
+    },
+    {
+      "id": "step-06-app-router-ui",
+      "phase": "Frontend",
+      "title": "Layouts, Pages & Component Boundaries",
+      "goal": "Build the route tree with Server Components by default and clear loading and empty states.",
+      "requires": [
+        "project.name",
+        "decisions.frontendStack",
+        "decisions.targetAudience",
+        "decisions.mvpFeatures",
+        "decisions.folderStructure",
+        "decisions.codingStyle",
+        "decisions.authStrategy"
+      ],
+      "writes": [
+        "decisions.routeMap"
+      ],
+      "expectedOutput": "A route map plus layouts, pages, loading and empty states for every MVP feature.",
+      "recommendedAI": "@standard",
+      "targetFiles": [],
+      "prompt": "Build the App Router UI for \"{{project.name}}\" with {{decisions.frontendStack}}.\nUsers: {{decisions.targetAudience}}\nMVP features: {{decisions.mvpFeatures}}\nFollow this layout and style: {{decisions.folderStructure}}; {{decisions.codingStyle}}.\nAuthorization rules: {{decisions.authStrategy}}\n1. Map every route to its layout, page and required access level.\n2. Use Server Components by default and add \"use client\" only to the smallest interactive leaves.\n3. Await params (pages and layouts) and searchParams (pages only), which are async. With Cache Components on, access them and cookies() inside Suspense or the build fails; loading.tsx covers a page but not the layout beside it.\n4. Fetch through the data access layer and never pass secrets or whole database records to Client Components.\n5. Add loading states or Suspense boundaries, empty states, and page metadata. Build forms with their fields and states; the next step adds the Server Actions they call.\n6. Meet accessibility basics: semantic HTML, labelled controls, keyboard access and visible focus.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.routeMap, as a short plain-text string."
+    },
+    {
+      "id": "step-07-actions-and-handlers",
+      "phase": "Backend",
+      "title": "Server Actions & Route Handlers",
+      "goal": "Implement reads and mutations that are safe to call directly, not only from the UI.",
+      "requires": [
+        "project.name",
+        "decisions.backendStack",
+        "decisions.mvpFeatures",
+        "decisions.folderStructure",
+        "decisions.dataModels",
+        "decisions.authStrategy",
+        "decisions.routeMap"
+      ],
+      "writes": [
+        "decisions.apiEndpoints"
+      ],
+      "expectedOutput": "Server Actions and route handlers for every MVP feature with authorization and input validation.",
+      "recommendedAI": "@reasoning",
+      "targetFiles": [],
+      "prompt": "Implement the server side of \"{{project.name}}\" with {{decisions.backendStack}}.\nMVP features: {{decisions.mvpFeatures}}\nRoutes: {{decisions.routeMap}}\nData models: {{decisions.dataModels}}\nAuthorization rules: {{decisions.authStrategy}}\nFollow this layout: {{decisions.folderStructure}}\n1. Use Server Actions for mutations from your own UI, and route handlers for webhooks, file downloads and external clients.\n2. Treat every action and handler as a public endpoint: authenticate, validate all input, including IDs and hidden fields, then authorize the specific record.\n3. Return only the data the UI needs, never raw database records or internal errors.\n4. Await params in route handlers, verify webhook signatures, and protect cookie-authenticated handlers against cross-site requests.\n5. Add rate limits and size limits where abuse is costly, and make retried writes safe.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.apiEndpoints, as a short plain-text string."
+    },
+    {
+      "id": "step-08-validation-and-errors",
+      "phase": "Validation",
+      "title": "Shared Schemas & Error Handling",
+      "goal": "Validate consistently and separate expected failures from unexpected ones.",
+      "requires": [
+        "project.name",
+        "decisions.routeMap",
+        "decisions.apiEndpoints"
+      ],
+      "writes": [
+        "decisions.errorHandling"
+      ],
+      "expectedOutput": "Shared validation schemas, typed action results, error and not-found boundaries, and safe messages.",
+      "recommendedAI": "@standard",
+      "targetFiles": [],
+      "prompt": "Add validation and error handling to \"{{project.name}}\".\nRoutes: {{decisions.routeMap}}\nActions and handlers: {{decisions.apiEndpoints}}\n1. Define one schema per input and reuse it on client and server. The server check is the one that counts, including length limits on sign-up fields the authentication library accepts.\n2. Return expected failures (invalid input, conflict, not allowed) as typed values and show them next to the form with pending and success states.\n3. Let unexpected errors throw to error.tsx boundaries, add a root-level fallback, and add not-found.tsx for missing or forbidden records.\n4. Do not swallow the errors that redirect and notFound throw inside try/catch blocks.\n5. Give route handlers one error response shape with correct status codes.\n6. Show users safe messages, and log details on the server without passwords, tokens or personal data. Database and library errors can carry query parameters, so redact them first.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.errorHandling, as a short plain-text string."
+    },
+    {
+      "id": "step-09-caching",
+      "phase": "Optimization",
+      "title": "Caching, Revalidation & Performance",
+      "goal": "Make pages fast without serving stale data or leaking one user's data to another.",
+      "requires": [
+        "project.name",
+        "decisions.routeMap",
+        "decisions.apiEndpoints",
+        "decisions.dataModels",
+        "decisions.authStrategy"
+      ],
+      "writes": [
+        "decisions.cachingStrategy"
+      ],
+      "expectedOutput": "A per-route caching and revalidation plan with invalidation after each mutation.",
+      "recommendedAI": "@standard",
+      "targetFiles": [],
+      "prompt": "Plan caching and performance for \"{{project.name}}\".\nRoutes: {{decisions.routeMap}}\nMutations: {{decisions.apiEndpoints}}\nData models: {{decisions.dataModels}}\nAuthorization rules: {{decisions.authStrategy}}\nCheck the installed Next.js version and whether Cache Components is enabled in the config, because caching APIs and route options differ. Follow that documentation and do not rely on remembered defaults.\n1. Classify every read as static, shared and revalidated, or private and per request.\n2. Never put per-user or per-tenant data in a shared cache or CDN. Read the session outside cached code.\n3. Name what each mutation invalidates, so users see their own writes immediately.\n4. Avoid request waterfalls, stream slow parts, and optimize images, fonts and client bundle size.\n5. State what changes when more than one server instance runs.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.cachingStrategy, as a short plain-text string."
+    },
+    {
+      "id": "step-10-testing",
+      "phase": "Testing",
+      "title": "Unit, Integration & End-to-End Tests",
+      "goal": "Prove the MVP works and that access control rejects the requests it should.",
+      "requires": [
+        "project.name",
+        "decisions.routeMap",
+        "decisions.apiEndpoints",
+        "decisions.authStrategy",
+        "decisions.errorHandling",
+        "decisions.cachingStrategy"
+      ],
+      "writes": [
+        "decisions.testCommands"
+      ],
+      "expectedOutput": "Test setup, scripts, and tests covering the MVP flows, rejected access, and error states.",
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "package.json"
+      ],
+      "prompt": "Write the test suite for \"{{project.name}}\".\nRoutes: {{decisions.routeMap}}\nActions and handlers: {{decisions.apiEndpoints}}\nAuthorization rules: {{decisions.authStrategy}}\nErrors: {{decisions.errorHandling}}\nCaching: {{decisions.cachingStrategy}}\n1. Unit test validation, authorization rules and synchronous components.\n2. Integration test actions, handlers and the data access layer against a disposable test database built from the migrations.\n3. For every action and protected handler, call it with no session and as a user who does not own the record, and assert it is rejected and nothing changes.\n4. Cover async Server Components with end-to-end tests, since unit test runners may not support them. Run those against a production build.\n5. Test that one user never receives another user's cached data.\n6. Add the package.json scripts and give the exact commands.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.testCommands, as a short plain-text string."
+    },
+    {
+      "id": "step-11-production-build",
+      "phase": "Deployment",
+      "title": "Production Build, Health & Security Headers",
+      "goal": "Produce a hardened, observable production artifact for the chosen hosting target.",
+      "requires": [
+        "project.name",
+        "decisions.deploymentPlatform",
+        "decisions.buildCommand",
+        "decisions.errorHandling",
+        "decisions.cachingStrategy"
+      ],
+      "writes": [
+        "decisions.buildConfig"
+      ],
+      "expectedOutput": "Production configuration, health endpoint, security headers, structured logs, and container files if needed.",
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "next.config.ts"
+      ],
+      "prompt": "Prepare \"{{project.name}}\" for production on {{decisions.deploymentPlatform}}.\nThe build command is {{decisions.buildCommand}}.\nErrors: {{decisions.errorHandling}}\nCaching: {{decisions.cachingStrategy}}\n1. Configure the production build. For a container or Node.js server, consider standalone output, copy public and .next/static beside it, run as a non-root user that owns .next and put a reverse proxy in front. Standalone output starts with node server.js, not next start, so update the end-to-end tests to match. If containers are used, include Dockerfile and a .dockerignore that excludes env files, because standalone output copies .env into itself.\n2. NEXT_PUBLIC_ values are frozen at build time, so keep secrets and per-environment values server-side and read them at runtime.\n3. With several instances, share one Server Action encryption key, a deployment ID and the cache.\n4. Add an uncached health route that exposes no secrets. Probe it from the platform or with a small Node.js script; do not rely on curl or wget in a minimal image.\n5. Set a Content Security Policy and other security headers, and write structured logs. Nonces only work on pages rendered per request, so choose a policy that fits prerendered pages and test the forms with it on.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.buildConfig, as a short plain-text string."
+    },
+    {
+      "id": "step-12-release",
+      "phase": "Deployment",
+      "title": "Migrations, Rollout, Smoke Test & Rollback",
+      "goal": "Release safely, with a tested way back when something goes wrong.",
+      "requires": [
+        "project.name",
+        "decisions.deploymentPlatform",
+        "decisions.buildConfig",
+        "decisions.migrationStrategy",
+        "decisions.lintCommand",
+        "decisions.buildCommand",
+        "decisions.testCommands"
+      ],
+      "writes": [
+        "decisions.deploymentPlan"
+      ],
+      "expectedOutput": "A release pipeline and runbook covering migrations, rollout, smoke tests and rollback.",
+      "recommendedAI": "@reasoning",
+      "targetFiles": [],
+      "prompt": "Write the release plan for \"{{project.name}}\" on {{decisions.deploymentPlatform}}.\nBuild setup: {{decisions.buildConfig}}\nMigrations: {{decisions.migrationStrategy}}\nChecks to run: {{decisions.lintCommand}}; {{decisions.testCommands}}; {{decisions.buildCommand}}\n1. Define the CI pipeline that runs those checks and builds one artifact to promote.\n2. Apply migrations as a separate release step, never during build or app startup, using the commands of the installed ORM version. Standalone output leaves out the migration tool, so run it from CI or a separate image.\n3. Keep each migration compatible with the previous app version, and back up with a tested restore before destructive changes.\n4. Describe the rollout, graceful shutdown, and smoke tests for health, sign-in, a core flow and a rejected unauthorized request.\n5. Define rollback triggers and steps, remembering that rolling back the app does not roll back the database.\n6. Plan dependency and framework security updates and alerting.\nEnd with a fenced code block tagged decisions holding a JSON object with the key decisions.deploymentPlan, as a short plain-text string."
+    }
+  ]
+}

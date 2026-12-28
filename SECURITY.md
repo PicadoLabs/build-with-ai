@@ -2,24 +2,19 @@
 
 ## Supported Versions
 
-The table below indicates the versions of `build-with-ai` currently receiving security updates:
-
-| Version | Supported          |
-| :------ | :----------------- |
-| 1.1.x   | :white_check_mark: |
-| 1.0.x   | :white_check_mark: |
-| < 1.0.0 | :x:                |
+Security fixes are published in new npm releases. Use the [latest npm release](https://www.npmjs.com/package/build-with-ai) to receive the current fixes.
 
 ---
 
-## Security Philosophy
+## Local Workflow and Optional Network Requests
 
-`build-with-ai` is designed from the ground up with a privacy-first, zero-telemetry architecture:
+The default workflow generates prompts locally, keeps workflow state in the project's `.buildwithai/` directory, and requires no provider credentials. The CLI does not collect telemetry or upload project state in the background.
 
-- **Zero Network API Calls:** The CLI never sends your code, ideas, or decisions over the internet.
-- **Local Storage Only:** All workflow metadata is kept inside your local `.buildwithai/` folder.
-- **Non-Destructive:** The CLI never deletes or overwrites user application source code.
-- **No Credentials Required:** No API keys or account secrets are ever requested or stored.
+The CLI makes network requests when you choose features that need them:
+
+- `init --template <https-url>` downloads a template from the supplied URL.
+- `search [keyword]` fetches the community registry and filters the results locally. If you confirm initialization with a community template, the CLI downloads that template.
+- `next --run` sends the generated prompt, which can include project decisions, to the configured AI provider. Hosted providers may require an API key. The local Ollama option does not require a hosted provider key. If you enable `--verify`, failed command output can be included in retry prompts.
 
 ---
 
