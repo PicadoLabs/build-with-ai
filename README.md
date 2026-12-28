@@ -117,7 +117,7 @@ npx build-with-ai export --rules
 
 ## Available Templates
 
-`build-with-ai` ships with 12 production-ready workflow templates:
+`build-with-ai` ships with 13 production-ready workflow templates:
 
 | Template ID | Name | Steps | Core Stack |
 | :--- | :--- | :---: | :--- |
