@@ -106,6 +106,8 @@ You can also parse decisions directly from the clipboard:
 npx build-with-ai done --from-clipboard
 ```
 
+For each field, the CLI checks a `decisions` JSON block first, then explicit lines such as `Database: PostgreSQL`. It uses a Markdown table row only if neither provides a value for that field.
+
 ### 4. Export & Sync Rules (`export`)
 Export clean Markdown documentation and sync your project decisions across editor rule files:
 ```bash
