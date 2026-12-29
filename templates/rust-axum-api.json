@@ -70,7 +70,7 @@
       "phase": "Design",
       "title": "REST API Contracts & Typed Error Envelope",
       "goal": "Define routes, request and response DTOs, validation rules, pagination, and a consistent JSON error envelope.",
-      "requires": ["decisions.coreResources", "decisions.schemaDesign", "decisions.apiConsumers"],
+      "requires": ["decisions.coreResources", "decisions.schemaDesign", "decisions.apiConsumers", "project.name"],
       "writes": ["decisions.endpointList", "decisions.errorContract"],
       "expectedOutput": "Endpoint table, serde DTOs with validation, pagination conventions, error envelope, and an OpenAPI specification outline.",
       "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
@@ -87,7 +87,8 @@
         "decisions.errorContract",
         "decisions.repositoryLayer",
         "decisions.configuration",
-        "decisions.tracingSetup"
+        "decisions.tracingSetup",
+        "project.name"
       ],
       "writes": ["decisions.httpHandlers"],
       "expectedOutput": "AppState and router setup, handler functions per resource, custom extractors, rejection mapping, giftwrap-free layer stack, and health endpoints.",
@@ -104,7 +105,8 @@
         "decisions.endpointList",
         "decisions.httpHandlers",
         "decisions.errorContract",
-        "decisions.schemaDesign"
+        "decisions.schemaDesign",
+        "project.name"
       ],
       "writes": ["decisions.authImplementation"],
       "expectedOutput": "AppError enum implementing IntoResponse, register and login handlers, Argon2 password hashing, JWT verification, AuthUser extractor, role checks, and rate limiting.",
@@ -121,7 +123,8 @@
         "decisions.repositoryLayer",
         "decisions.httpHandlers",
         "decisions.authImplementation",
-        "decisions.errorContract"
+        "decisions.errorContract",
+        "project.name"
       ],
       "writes": ["decisions.unitTests"],
       "expectedOutput": "Unit tests with fakes for repository traits, tower::ServiceExt::oneshot router tests, error envelope assertions, and cargo test command.",
@@ -138,7 +141,8 @@
         "decisions.httpHandlers",
         "decisions.authImplementation",
         "decisions.migrationStrategy",
-        "decisions.configuration"
+        "decisions.configuration",
+        "project.name"
       ],
       "writes": ["decisions.integrationTests"],
       "expectedOutput": "Integration tests under tests/ with a disposable PostgreSQL database, sqlx migrations, oneshot router requests, and Makefile or script targets.",
@@ -155,7 +159,8 @@
         "decisions.workspaceLayout",
         "decisions.configuration",
         "decisions.techStack",
-        "decisions.migrationStrategy"
+        "decisions.migrationStrategy",
+        "project.name"
       ],
       "writes": ["decisions.containerImage"],
       "expectedOutput": "Multi-stage Dockerfile using cargo-chef layer caching, release binary in a minimal non-root runtime image, .dockerignore, healthcheck, and docker-compose.yml with PostgreSQL.",
@@ -172,7 +177,8 @@
         "decisions.containerImage",
         "decisions.configuration",
         "decisions.tracingSetup",
-        "decisions.httpHandlers"
+        "decisions.httpHandlers",
+        "project.name"
       ],
       "writes": ["decisions.deployedApiUrl", "decisions.observabilitySetup"],
       "expectedOutput": "Deployment manifest or platform configuration, metrics endpoint, OpenTelemetry or tracing export guidance, readiness checks, and documented release and rollback steps.",
