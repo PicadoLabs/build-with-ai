@@ -297,9 +297,9 @@ async function executeFullE2ETest() {
     ]) {
       delete budgetEnv[key];
     }
-    const runCli = (args, cwd) =>
+    const runCli = (args, cwd, extraEnv = {}) =>
       new Promise((resolve) => {
-        const child = spawn(process.execPath, [CLI_BIN, ...args], { cwd, env: budgetEnv });
+        const child = spawn(process.execPath, [CLI_BIN, ...args], { cwd, env: { ...budgetEnv, ...extraEnv } });
         let output = '';
         child.stdout.on('data', (chunk) => (output += chunk));
         child.stderr.on('data', (chunk) => (output += chunk));
@@ -329,6 +329,53 @@ async function executeFullE2ETest() {
     const invalidRes = await runCli(['next', '--json', '--context-window', '8k'], testDir);
     assert.notStrictEqual(invalidRes.code, 0, 'Invalid --context-window fails');
     assert(invalidRes.output.includes('Invalid context window "8k"'), 'Invalid window is explained');
+
+    // Invalid ANTHROPIC_MAX_TOKENS and ANTHROPIC_TIMEOUT_MS in env and .buildwithai/.env must fail next --json (#329)
+    const maxTokensEnvRes = await runCli(['next', '--json', '--provider', 'anthropic'], testDir, {
+      ANTHROPIC_MAX_TOKENS: 'not-a-number'
+    });
+    assert.notStrictEqual(maxTokensEnvRes.code, 0, 'Invalid ANTHROPIC_MAX_TOKENS env fails next --json');
+    assert(
+      maxTokensEnvRes.output.includes('Invalid max tokens "not-a-number" from ANTHROPIC_MAX_TOKENS'),
+      'Invalid ANTHROPIC_MAX_TOKENS env error is explained'
+    );
+
+    const timeoutEnvRes = await runCli(['next', '--json', '--provider', 'anthropic'], testDir, {
+      ANTHROPIC_TIMEOUT_MS: 'not-a-number'
+    });
+    assert.notStrictEqual(timeoutEnvRes.code, 0, 'Invalid ANTHROPIC_TIMEOUT_MS env fails next --json');
+    assert(
+      timeoutEnvRes.output.includes('Invalid timeout "not-a-number" from ANTHROPIC_TIMEOUT_MS'),
+      'Invalid ANTHROPIC_TIMEOUT_MS env error is explained'
+    );
+
+    const envFilePath = path.join(testDir, '.buildwithai', '.env');
+    const hadEnvFile = fs.existsSync(envFilePath);
+    const prevEnvFile = hadEnvFile ? fs.readFileSync(envFilePath, 'utf8') : null;
+    try {
+      fs.writeFileSync(envFilePath, 'ANTHROPIC_MAX_TOKENS=bad\n', 'utf8');
+      const maxTokensDotenvRes = await runCli(['next', '--json', '--provider', 'anthropic'], testDir, {
+        ANTHROPIC_MAX_TOKENS: ''
+      });
+      assert.notStrictEqual(maxTokensDotenvRes.code, 0, 'Invalid ANTHROPIC_MAX_TOKENS in .env fails next --json');
+      assert(
+        maxTokensDotenvRes.output.includes('Invalid max tokens "bad" from ANTHROPIC_MAX_TOKENS in .buildwithai/.env'),
+        'Invalid ANTHROPIC_MAX_TOKENS .env error is explained'
+      );
+
+      fs.writeFileSync(envFilePath, 'ANTHROPIC_TIMEOUT_MS=bad\n', 'utf8');
+      const timeoutDotenvRes = await runCli(['next', '--json', '--provider', 'anthropic'], testDir, {
+        ANTHROPIC_TIMEOUT_MS: ''
+      });
+      assert.notStrictEqual(timeoutDotenvRes.code, 0, 'Invalid ANTHROPIC_TIMEOUT_MS in .env fails next --json');
+      assert(
+        timeoutDotenvRes.output.includes('Invalid timeout "bad" from ANTHROPIC_TIMEOUT_MS in .buildwithai/.env'),
+        'Invalid ANTHROPIC_TIMEOUT_MS .env error is explained'
+      );
+    } finally {
+      if (hadEnvFile) fs.writeFileSync(envFilePath, prevEnvFile, 'utf8');
+      else if (fs.existsSync(envFilePath)) fs.unlinkSync(envFilePath);
+    }
 
     // next --run against a local OpenAI-compatible stub, in throwaway projects
     // so the main workflow below is unaffected.

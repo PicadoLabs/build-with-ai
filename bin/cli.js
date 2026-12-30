@@ -602,7 +602,11 @@ function buildNextTokenBudget({ currentStepNum, totalSteps, resolvedPrompt, targ
       contextWindow: options.contextWindow
     });
   } catch (err) {
-    if (err.code === 'INVALID_CONTEXT_WINDOW') {
+    if (
+      err.code === 'INVALID_CONTEXT_WINDOW' ||
+      err.code === 'INVALID_MAX_TOKENS' ||
+      err.code === 'INVALID_TIMEOUT_MS'
+    ) {
       logger.error(err.message);
       process.exit(1);
     }
