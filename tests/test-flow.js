@@ -4497,6 +4497,21 @@ async function runTests() {
       'GitHub workflows directory is reserved'
     );
     assert.strictEqual(resolveTargetPath(safeDir, '.env'), null, 'Root .env file is reserved');
+    for (const reservedPath of [
+      '.ENV',
+      '.Env',
+      '.GIT/config',
+      '.BuildWithAI/state.json',
+      'NODE_MODULES/pkg/index.js',
+      '.GITHOOKS/pre-commit',
+      '.GITHUB/workflows/ci.yml'
+    ]) {
+      assert.strictEqual(
+        resolveTargetPath(safeDir, reservedPath),
+        null,
+        `Case-insensitive reserved path ${reservedPath} must be rejected`
+      );
+    }
     assert.strictEqual(
       resolveTargetPath(safeDir, '.env.example'),
       path.join(safeDir, '.env.example'),
@@ -4519,14 +4534,20 @@ async function runTests() {
       { path: '.buildwithai/state.json', content: 'evil' },
       { path: '.githooks/pre-commit', content: 'evil' },
       { path: '.github/workflows/ci.yml', content: 'evil' },
-      { path: '.env', content: 'evil' }
+      { path: '.env', content: 'evil' },
+      { path: '.GITHUB/workflows/ci.yml', content: 'evil' },
+      { path: '.ENV', content: 'evil' }
     ]);
     assert.strictEqual(reserved[0].written, false, 'Reserved git-hook block is skipped, never written');
     assert.strictEqual(reserved[1].written, false, 'Reserved state block is skipped, never written');
     assert.strictEqual(reserved[2].written, false, 'Reserved githooks block is skipped, never written');
     assert.strictEqual(reserved[3].written, false, 'Reserved workflows block is skipped, never written');
     assert.strictEqual(reserved[4].written, false, 'Reserved .env block is skipped, never written');
+    assert.strictEqual(reserved[5].written, false, 'Uppercase reserved workflows block is skipped, never written');
+    assert.strictEqual(reserved[6].written, false, 'Uppercase reserved .env block is skipped, never written');
     assert.ok(!fs.existsSync(path.join(safeDir, '.git')), 'Reserved .git directory must not be created');
+    assert.ok(!fs.existsSync(path.join(safeDir, '.github')), 'Reserved .github directory must not be created');
+    assert.ok(!fs.existsSync(path.join(safeDir, '.env')), 'Reserved .env file must not be created');
 
     // Syntactically invalid blocks are never written unless forced (#213)
     const invalid = writeFileBlocks(safeDir, [
