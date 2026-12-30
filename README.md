@@ -8,7 +8,7 @@
 [![npm downloads](https://img.shields.io/npm/dt/build-with-ai.svg?style=flat-square&color=10b981&label=downloads)](https://www.npmjs.com/package/build-with-ai)
 [![CI](https://img.shields.io/github/actions/workflow/status/PicadoLabs/build-with-ai/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/PicadoLabs/build-with-ai/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg?style=flat-square)](LICENSE)
-[![Node >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-f59e0b.svg?style=flat-square)](https://nodejs.org)
+[![Node >= 22](https://img.shields.io/badge/node-%3E%3D22.0.0-f59e0b.svg?style=flat-square)](https://nodejs.org)
 [![Zero API Keys](https://img.shields.io/badge/AI_API-None_(100%25_local)-8b5cf6.svg?style=flat-square)](README.md)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
 
@@ -117,14 +117,17 @@ npx build-with-ai export --rules
 
 ## Available Templates
 
-`build-with-ai` ships with 11 production-ready workflow templates:
+`build-with-ai` ships with 14 production-ready workflow templates:
 
 | Template ID | Name | Steps | Core Stack |
 | :--- | :--- | :---: | :--- |
 | `web-app` | Full-Stack Web Application | 23 | Next.js / React, Tailwind CSS, Prisma, PostgreSQL |
 | `saas-mvp` | Modern SaaS MVP | 15 | Next.js App Router, Supabase, Stripe, Resend |
+| `nextjs-app-router` | Production Next.js App Router Application | 12 | Next.js App Router, TypeScript, Server Actions, database and auth of your choice |
 | `rest-api` | Backend REST API Service | 10 | Node.js, Fastify / Express, PostgreSQL, Zod |
 | `fastapi-backend` | Python FastAPI Microservices | 12 | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic |
+| `go-rest-api` | Production Go REST API | 12 | Go, chi / net/http, pgx, golang-migrate, slog |
+| `rust-axum-api` | Production Rust Axum API | 12 | Rust, Axum, Tokio, SQLx, PostgreSQL, tracing |
 | `mobile-app` | Cross-Platform Mobile App | 15 | React Native, Expo Router, NativeWind, EAS Build |
 | `flutter-app` | Flutter Mobile Application | 16 | Flutter 3.x, Dart, Riverpod / BLoC, Clean Architecture |
 | `electron-app` | Electron Desktop Application | 12 | Electron, Vite, React, IPC Handlers, electron-builder |
@@ -221,6 +224,10 @@ An interactive terminal still gets the original wizard: supplied flags prefill t
 prompts, and omitted values are asked. If stdin is not a terminal and only *some* flags are passed,
 the command fails with the list of missing flags instead of waiting for input.
 
+Commands that still ask questions accept piped answers. If the input stream ends before every
+prompt is answered, the command exits with code 1 and a short message rather than a readline stack trace.
+For an unattended initialization, use `--yes` or provide all four input flags.
+
 ### CI example
 
 ```yaml
@@ -270,16 +277,17 @@ the command fails with the list of missing flags instead of waiting for input.
 | Command | Description |
 | :--- | :--- |
 | `npx build-with-ai export` | Generate `README.md`, `BUILD_LOG.md`, `.buildwithai/CONTEXT.md`, `ARCHITECTURE.md`, and `AGENTS.md`. |
-| `npx build-with-ai export --rules` | Sync decisions to `.cursorrules`, `CLAUDE.md`, `.windsurfrules`, and Copilot. |
+| `npx build-with-ai export --skill` | Also generate `SKILL.md` with concise project context, workflow commands, and key decisions. |
+| `npx build-with-ai export --rules` | Sync decisions into `.cursorrules`, `.cursor/rules/project-decisions.mdc`, `.windsurfrules`, `CLAUDE.md`, `.github/copilot-instructions.md`, and `AGENTS.md` (combine with `--skill` to also generate `SKILL.md`). |
 | `npx build-with-ai export --dry-run` | Preview the export paths without writing any files. |
-| `npx build-with-ai export --force` | Overwrite existing `README.md`, `ARCHITECTURE.md`, and `AGENTS.md`. |
+| `npx build-with-ai export --force` | Overwrite existing `README.md`, `ARCHITECTURE.md`, `AGENTS.md`, and `SKILL.md`. |
 | `npx build-with-ai reset` | Clean `.buildwithai/` state while preserving project source code. |
 | `npx build-with-ai mcp` | Launch Model Context Protocol (MCP) stdio server. |
 
 The architecture export summarizes the recorded stack, service boundaries, and data models.
 The agent instructions export includes recorded testing commands, style rules, and restricted
 paths. Missing decisions are identified instead of being filled with guessed settings.
-Existing `AGENTS.md` and `ARCHITECTURE.md` files are preserved unless you use `--force`.
+Existing `AGENTS.md`, `ARCHITECTURE.md`, and `SKILL.md` files are preserved unless you use `--force`.
 
 ---
 
@@ -406,8 +414,9 @@ Updates:
 - `.windsurfrules`
 - `CLAUDE.md`
 - `.github/copilot-instructions.md`
+- `AGENTS.md`
 
-All user instructions outside the managed `<!-- BUILD-WITH-AI:START -->` block are preserved.
+All user instructions outside the managed `<!-- build-with-ai:rules start -->` block are preserved. Combine `--rules` with `--skill` to also export `SKILL.md`.
 
 Optionally, configure exported decisions in `.buildwithai/rules.config.json`:
 

@@ -5,6 +5,9 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { buildTemplateScaffold, scaffoldTemplateFile, lintTemplateData, lintTemplateFile } = require('../lib/template');
 const { validateTemplate } = require('../lib/validator');
+const { loadTemplates, resolveStepPrompt } = require('../lib/promptEngine');
+const { parseDecisions } = require('../lib/decisionParser');
+const { setByPath } = require('../lib/contextBuilder');
 
 const cli = path.join(__dirname, '..', 'bin', 'cli.js');
 const templatesDir = path.join(__dirname, '..', 'templates');
@@ -117,6 +120,36 @@ function runTests() {
     );
     console.log('  ✔ Unfulfilled requires and unresolvable placeholders are flagged.');
 
+    // Linting catches project typos without changing legacy template loading.
+    const knownProjectKeys = clone(scaffold);
+    knownProjectKeys.steps[0].requires = [
+      'project.name',
+      'project.type',
+      'project.templateId',
+      'project.templateTitle',
+      'project.experienceLevel',
+      'project.idea'
+    ];
+    knownProjectKeys.steps[0].prompt = knownProjectKeys.steps[0].requires.map((key) => `{{${key}}}`).join(' ');
+    assert.deepStrictEqual(lintTemplateData(knownProjectKeys), { valid: true, errors: [] });
+
+    const projectTypos = clone(scaffold);
+    projectTypos.steps[0].requires = ['project.nmae', 'project.totalSteps'];
+    projectTypos.steps[0].prompt = '{{project.nmae}} {{project.totalSteps}} {{project.name.extra}}';
+    const projectErrors = lintTemplateData(projectTypos).errors.join('\n');
+    assert.match(projectErrors, /requires "project\.nmae"/);
+    assert.match(projectErrors, /requires "project\.totalSteps"/);
+    assert.match(projectErrors, /uses placeholder "\{\{project\.nmae\}\}"/);
+    assert.match(projectErrors, /uses placeholder "\{\{project\.totalSteps\}\}"/);
+    assert.match(projectErrors, /uses placeholder "\{\{project\.name\.extra\}\}"/);
+    assert.deepStrictEqual(validateTemplate(projectTypos), { valid: true, errors: [] });
+
+    const customProjectKey = clone(scaffold);
+    customProjectKey.steps[0].writes.push('project.custom');
+    customProjectKey.steps[1].requires.push('project.custom');
+    customProjectKey.steps[1].prompt += ' {{project.custom}}';
+    assert.deepStrictEqual(lintTemplateData(customProjectKey), { valid: true, errors: [] });
+
     console.log('\n▶ Test: template lint reports file errors with locations');
     const brokenDir = path.join(root, 'broken');
     fs.mkdirSync(brokenDir);
@@ -143,6 +176,53 @@ function runTests() {
       assert.strictEqual(result.valid, true, `${file} must pass lint: ${result.errors.join('; ')}`);
     }
     console.log(`  ✔ All ${shipped.length} shipped templates pass lint.`);
+
+    console.log('\n▶ Test: registry index matches the shipped templates');
+    const index = JSON.parse(fs.readFileSync(path.join(templatesDir, 'index.json'), 'utf8'));
+    assert.deepStrictEqual(
+      index.map((entry) => entry.id).sort(),
+      shipped.map((file) => path.basename(file, '.json')).sort(),
+      'templates/index.json ids must match the template file names'
+    );
+    for (const entry of index) {
+      const data = JSON.parse(fs.readFileSync(path.join(templatesDir, `${entry.id}.json`), 'utf8'));
+      assert.strictEqual(entry.stepCount, data.steps.length, `index.json stepCount is wrong for ${entry.id}`);
+      if (data.stepCount !== undefined) {
+        assert.strictEqual(data.stepCount, data.steps.length, `${entry.id}.json stepCount is wrong`);
+      }
+    }
+    console.log('  ✔ Registry ids and step counts match.');
+
+    console.log('\n▶ Test: nextjs-app-router resolves every step in order');
+    const nextjs = loadTemplates().find((template) => template.id === 'nextjs-app-router');
+    assert.ok(nextjs, 'templates/nextjs-app-router.json must exist and load');
+    const context = {
+      project: {
+        name: 'Demo',
+        type: nextjs.type,
+        templateId: nextjs.id,
+        templateTitle: nextjs.title,
+        experienceLevel: 'Intermediate',
+        idea: 'A shared notes application'
+      },
+      decisions: {}
+    };
+    for (const step of nextjs.steps) {
+      const { resolvedPrompt, warnings } = resolveStepPrompt(step, context);
+      assert.deepStrictEqual(warnings, [], `${step.id} must resolve without warnings`);
+      assert.ok(!resolvedPrompt.includes('[MISSING'), `${step.id} has an unresolved placeholder`);
+      for (const [, key] of step.prompt.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g)) {
+        assert.ok(step.requires.includes(key), `${step.id} uses {{${key}}} without listing it in requires`);
+      }
+      // `next` copies the prompt to the clipboard, so `done --from-clipboard` can read it back.
+      assert.deepStrictEqual(
+        parseDecisions(resolvedPrompt, step.writes).found,
+        {},
+        `${step.id} prompt must not parse as its own answer`
+      );
+      for (const key of step.writes) setByPath(context, key, 'sample value');
+    }
+    console.log(`  ✔ All ${nextjs.steps.length} nextjs-app-router steps resolve cleanly.`);
 
     console.log('\n▶ Test: template new and lint CLI commands');
     const cliDir = path.join(root, 'cli');

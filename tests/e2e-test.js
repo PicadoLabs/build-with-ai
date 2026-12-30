@@ -1,4 +1,4 @@
-const { spawn, execSync, execFileSync } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -73,7 +73,7 @@ function runInteractiveProcess(args, cwd, matchers, timeoutMs = 12000) {
 
 function runSync(args, cwd) {
   try {
-    const output = execSync(`node "${CLI_BIN}" ${args.join(' ')}`, {
+    const output = execFileSync(process.execPath, [CLI_BIN, ...args], {
       cwd,
       env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
       encoding: 'utf8',
@@ -896,14 +896,26 @@ async function executeFullE2ETest() {
     // Step 12: Reset Command
     // -------------------------------------------------------------
     console.log('🔹 12. Testing `build-with-ai reset`...');
-    fs.writeFileSync(path.join(testDir, 'server.js'), 'console.log("user app code");', 'utf8');
+    const resetFiles = {
+      'server.js': Buffer.from('console.log("user app code");\r\n'),
+      'src/app.js': Buffer.from('module.exports = "café";\n')
+    };
+    fs.mkdirSync(path.join(testDir, 'src'), { recursive: true });
+    for (const [file, contents] of Object.entries(resetFiles)) {
+      fs.writeFileSync(path.join(testDir, file), contents);
+    }
 
-    const _resetRes = await runInteractiveProcess(['reset'], testDir, [
+    const stateDir = path.join(testDir, '.buildwithai');
+    assert(fs.existsSync(stateDir), 'Workflow exists before reset');
+    const resetRes = await runInteractiveProcess(['reset'], testDir, [
       (out) => (out.includes('Are you sure you want to reset') ? 'y\r\n' : null)
     ]);
 
-    assert(!fs.existsSync(path.join(testDir, '.buildwithai')), '.buildwithai was removed');
-    assert(fs.existsSync(path.join(testDir, 'server.js')), 'User server.js preserved untouched');
+    assert.strictEqual(resetRes.code, 0, resetRes.stderr);
+    assert(!fs.existsSync(stateDir), '.buildwithai was removed');
+    for (const [file, contents] of Object.entries(resetFiles)) {
+      assert.deepStrictEqual(fs.readFileSync(path.join(testDir, file)), contents, `reset preserves ${file}`);
+    }
 
     report['Reset'] = 'PASS';
     console.log('   ✔ Reset removed .buildwithai and preserved user source files intact.\n');
@@ -966,27 +978,32 @@ async function executeFullE2ETest() {
     assert(enp.stdout.includes('No project found') || enp.stderr.includes('No project found'), 'export no project');
 
     // Back on step 1
-    const backDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bwa-back-err-'));
-    await runInteractiveProcess(['init'], backDir, [
-      (out) => (out.includes('Select project type') ? '\r\n' : null),
-      (out) => (out.includes('experience level') ? '\r\n' : null),
-      (out) => (out.includes('Project name') ? 'App\r\n' : null),
-      (out) => (out.includes('One-line project idea') ? 'Idea\r\n' : null)
-    ]);
+    const backDir = fs.mkdtempSync(path.join(testDir, 'navigation-'));
+    const init = runSync(['init', '--yes', '--template', 'web-app'], backDir);
+    assert.strictEqual(init.code, 0, init.stderr);
+    const readState = () => JSON.parse(fs.readFileSync(path.join(backDir, '.buildwithai', 'state.json'), 'utf8'));
+    const initialState = readState();
+    assert.strictEqual(initialState.currentStep, 1);
     const back1 = runSync(['back'], backDir);
+    assert.strictEqual(back1.code, 0, back1.stderr);
     assert(back1.stdout.includes('Already at the first step'), 'back on step 1');
+    assert.strictEqual(readState().currentStep, 1, 'back keeps the saved step at 1');
 
     // Invalid jump values
-    for (const value of ['abc', '0', '999', '2oops']) {
-      const invalidJump = runSync(['jump', value], backDir);
+    const { totalSteps } = initialState;
+    for (const value of ['abc', '0', '-1', String(totalSteps + 1), '2oops', '1.5']) {
+      const invalidJump = runSync(['jump', '--', value], backDir);
       const output = `${invalidJump.stdout}\n${invalidJump.stderr}`;
-      assert.notStrictEqual(invalidJump.code, 0, `jump ${value} exits non-zero`);
-      assert(output.includes('Invalid step number. Must be between 1 and 23.'), `jump ${value} shows valid range`);
+      assert.strictEqual(invalidJump.code, 1, `jump ${value} exits with a validation error`);
+      assert(
+        output.includes(`Invalid step number. Must be between 1 and ${totalSteps}.`),
+        `jump ${value} shows valid range`
+      );
       assert(!output.includes('Error:'), `jump ${value} omits stack trace`);
+      assert.deepStrictEqual(readState(), initialState, `jump ${value} preserves workflow state`);
     }
 
     safeRmDir(emptyDir);
-    safeRmDir(backDir);
     safeRmDir(completeDir);
     safeRmDir(corruptDir);
 

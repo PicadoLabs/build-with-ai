@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const http = require('http');
-const { execSync } = require('child_process');
+const { execSync, spawnSync } = require('child_process');
 const {
   isInitialized,
   initState,
@@ -47,9 +47,11 @@ const { parseEditorValue, formatEditorValue, summarizeValue, runConfigEditor } =
 
 const {
   runExport,
+  runSkillExport,
   generateReadme,
   generateArchitecture,
   generateAgentInstructions,
+  generateSkill,
   resolveReadmePath
 } = require('../lib/export');
 
@@ -174,6 +176,43 @@ async function runIsolatedClipboardRead(moduleSource) {
 
 async function runTests() {
   console.log('▶ Test: Model Capability Aliasing');
+  assert.deepStrictEqual(
+    Object.keys(DEFAULT_MODEL_MAPPINGS).sort(),
+    ['@fast', '@local', '@reasoning', '@standard'],
+    `Unexpected default aliases: ${Object.keys(DEFAULT_MODEL_MAPPINGS).join(', ')}`
+  );
+  // Superseded or unlisted model names (#292).
+  const outdatedModels = [
+    'Claude Opus 4.6',
+    'Claude Sonnet 4.6',
+    'Claude Haiku 4.6',
+    'GPT-5.6',
+    'Gemini 3.7 Flash',
+    'OpenAI o4',
+    'Qwen 3 Coder 32B',
+    'DeepSeek-R2'
+  ];
+  const staleDefaults = [];
+  for (const [alias, label] of Object.entries(DEFAULT_MODEL_MAPPINGS)) {
+    assert.strictEqual(typeof label, 'string', `${alias} default must be a string`);
+    // lib/mcp.js splits labels on '/' into ordered model hints.
+    const names = label.split('/').map((name) => name.trim());
+    assert.ok(names.every(Boolean), `${alias} has a blank model name: '${label}'`);
+    assert.strictEqual(new Set(names).size, names.length, `${alias} repeats a model name: '${label}'`);
+    staleDefaults.push(...names.filter((name) => outdatedModels.includes(name)).map((name) => `${alias}: ${name}`));
+  }
+  // getMappings() reads config from process.cwd(), so resolve from an empty directory.
+  const aliasDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-alias-'));
+  const aliasCwd = process.cwd();
+  try {
+    process.chdir(aliasDir);
+    const aliasStep = { id: 'alias', prompt: 'Do it.', recommendedAI: '@fast' };
+    assert.strictEqual(resolveStepPrompt(aliasStep).recommendedAI, DEFAULT_MODEL_MAPPINGS['@fast']);
+  } finally {
+    process.chdir(aliasCwd);
+    fs.rmSync(aliasDir, { recursive: true, force: true });
+  }
+  assert.deepStrictEqual(staleDefaults, [], `Outdated default models (#292): ${staleDefaults.join(', ')}`);
   assert.strictEqual(resolveModel('@reasoning'), DEFAULT_MODEL_MAPPINGS['@reasoning']);
   assert.strictEqual(resolveModel('@standard'), DEFAULT_MODEL_MAPPINGS['@standard']);
   assert.strictEqual(resolveModel('@fast'), DEFAULT_MODEL_MAPPINGS['@fast']);
@@ -244,7 +283,6 @@ async function runTests() {
     fs.rmSync(historyDir, { recursive: true, force: true });
   }
 
-  const { spawnSync } = require('child_process');
   const failedE2E = spawnSync(
     process.execPath,
     [
@@ -1698,6 +1736,7 @@ async function runTests() {
   assert(fs.existsSync(path.join(tempDir, '.buildwithai', 'CONTEXT.md')), 'CONTEXT.md must be generated');
   assert(fs.existsSync(path.join(tempDir, 'ARCHITECTURE.md')), 'ARCHITECTURE.md must be generated');
   assert(fs.existsSync(path.join(tempDir, 'AGENTS.md')), 'AGENTS.md must be generated');
+  assert(!fs.existsSync(path.join(tempDir, 'SKILL.md')), 'SKILL.md must remain opt-in for default export');
 
   const readmeContent = fs.readFileSync(path.join(tempDir, 'README.md'), 'utf8');
   assert(readmeContent.includes('Expense Tracker'), 'README must contain project name');
@@ -1840,22 +1879,34 @@ async function runTests() {
 
     // --dry-run must only list paths and write nothing.
     const listed = await runRulesExport(rulesDir, { dryRun: true });
-    assert.strictEqual(listed.length, 5, 'dry run must list all 5 rule files');
+    assert.strictEqual(listed.length, 6, 'dry run must list all 6 rule files');
+    assert(listed.includes(path.join(rulesDir, 'AGENTS.md')), 'dry run must include AGENTS.md');
     assert(!fs.existsSync(path.join(rulesDir, 'CLAUDE.md')), 'dry run must not create rule files');
+    assert(!fs.existsSync(path.join(rulesDir, 'AGENTS.md')), 'dry run must not create AGENTS.md');
 
-    // Real run generates all five files.
+    // Existing AGENTS.md user content must survive managed-block syncing.
+    const existingAgentsBefore = '# Team Agent Guide\n\nKeep PRs small and focused.\n';
+    fs.writeFileSync(path.join(rulesDir, 'AGENTS.md'), existingAgentsBefore, 'utf8');
+
+    // Real run generates/syncs all six files.
     const written = await runRulesExport(rulesDir);
-    assert.strictEqual(written.length, 5, 'all 5 rule files must be written');
+    assert.strictEqual(written.length, 6, 'all 6 rule files must be written');
     const expectedFiles = [
       '.cursorrules',
       path.join('.cursor', 'rules', 'project-decisions.mdc'),
       '.windsurfrules',
       'CLAUDE.md',
-      path.join('.github', 'copilot-instructions.md')
+      path.join('.github', 'copilot-instructions.md'),
+      'AGENTS.md'
     ];
     for (const rel of expectedFiles) {
       assert(fs.existsSync(path.join(rulesDir, rel)), `${rel} must be generated`);
     }
+
+    const syncedAgents = fs.readFileSync(path.join(rulesDir, 'AGENTS.md'), 'utf8');
+    assert(syncedAgents.startsWith('# Team Agent Guide\n\nKeep PRs small and focused.\n'), 'AGENTS.md keeps user text');
+    assert(syncedAgents.includes(RULES_BLOCK_START) && syncedAgents.includes(RULES_BLOCK_END), 'AGENTS.md has markers');
+    assert(syncedAgents.includes('PostgreSQL with Prisma'), 'AGENTS.md carries synced decisions');
 
     const claude = fs.readFileSync(path.join(rulesDir, 'CLAUDE.md'), 'utf8');
     assert(claude.includes('Rules Demo'), 'rules must contain the project name');
@@ -1883,10 +1934,25 @@ async function runTests() {
     assert(wind.includes(RULES_BLOCK_START), 'managed block must be appended to custom files');
 
     // Idempotency: a second run replaces the block in place — never duplicates it.
+    const agentsBeforeResync = fs.readFileSync(path.join(rulesDir, 'AGENTS.md'), 'utf8');
     await runRulesExport(rulesDir);
     const claude2 = fs.readFileSync(path.join(rulesDir, 'CLAUDE.md'), 'utf8');
     assert.strictEqual(claude2.split(RULES_BLOCK_START).length - 1, 1, 're-sync must not duplicate the managed block');
     assert(claude2.includes('PostgreSQL with Prisma'), 're-sync keeps generated content fresh');
+    assert.strictEqual(
+      fs.readFileSync(path.join(rulesDir, 'AGENTS.md'), 'utf8'),
+      agentsBeforeResync,
+      'AGENTS.md managed-block re-sync must be byte-for-byte idempotent'
+    );
+
+    // User instructions both before and after the managed block in AGENTS.md survive updates.
+    const agentsFooter = '\n## Local notes\n\nDo not touch legacy scripts.\n';
+    fs.writeFileSync(path.join(rulesDir, 'AGENTS.md'), agentsBeforeResync + agentsFooter, 'utf8');
+    await runRulesExport(rulesDir);
+    const agentsWithFooter = fs.readFileSync(path.join(rulesDir, 'AGENTS.md'), 'utf8');
+    assert(agentsWithFooter.includes('Keep PRs small and focused.'), 'AGENTS.md preserves header user instructions');
+    assert(agentsWithFooter.includes('Do not touch legacy scripts.'), 'AGENTS.md preserves footer user instructions');
+    assert.strictEqual(agentsWithFooter.split(RULES_BLOCK_START).length - 1, 1, 'AGENTS.md keeps a single block');
 
     // Include and exclude filters cover every generated section; exclusions win.
     fs.writeFileSync(
@@ -1980,10 +2046,229 @@ async function runTests() {
       'in-place replacement keeps surrounding custom text'
     );
     assert(!replaced.includes('old decisions'), 'stale managed content is replaced');
-    assert.strictEqual(getRuleFilePaths(rulesDir).length, 5, 'getRuleFilePaths covers all targets');
+    assert.throws(
+      () => mergeRulesFile(`before\n${RULES_BLOCK_START}\nunclosed user content`, 'new decisions'),
+      /Malformed managed block/,
+      'unclosed start marker must fail rather than cause data loss'
+    );
+    assert.throws(
+      () => mergeRulesFile(`before\n${RULES_BLOCK_END}\norphan end`, 'new decisions'),
+      /Malformed managed block/,
+      'orphan end marker must fail rather than corrupt the file'
+    );
+    assert.throws(
+      () => mergeRulesFile([RULES_BLOCK_START, 'keep', RULES_BLOCK_START, RULES_BLOCK_END].join('\n'), 'body'),
+      /Malformed managed block/,
+      'a second start marker must not silently discard instructions'
+    );
+    for (const marker of [RULES_BLOCK_START, RULES_BLOCK_END]) {
+      assert.throws(() => mergeRulesFile(null, 'decision: ' + marker), /managed block/);
+    }
+    const custom = 'User instructions  \r\n\r\n';
+    const appended = mergeRulesFile(custom, 'first\nsecond');
+    assert.strictEqual(appended, custom + [RULES_BLOCK_START, 'first', 'second', RULES_BLOCK_END, ''].join('\r\n'));
+    assert.strictEqual(mergeRulesFile(appended, 'first\nsecond'), appended);
+    assert.strictEqual(getRuleFilePaths(rulesDir).length, 6, 'getRuleFilePaths covers all 6 targets');
+
+    // Malformed markers in AGENTS.md must fail without modifying any rule file.
+    fs.writeFileSync(path.join(rulesDir, '.buildwithai', 'rules.config.json'), '{}', 'utf8');
+    const brokenAgents = `# Keep me\n${RULES_BLOCK_START}\nUser notes with missing end marker\n`;
+    fs.writeFileSync(path.join(rulesDir, 'AGENTS.md'), brokenAgents, 'utf8');
+    const claudeBeforeBroken = fs.readFileSync(path.join(rulesDir, 'CLAUDE.md'), 'utf8');
+    assert.strictEqual(await runRulesExport(rulesDir), false, 'malformed managed block must fail export');
+    assert.strictEqual(
+      fs.readFileSync(path.join(rulesDir, 'AGENTS.md'), 'utf8'),
+      brokenAgents,
+      'malformed AGENTS.md must remain untouched'
+    );
+    assert.strictEqual(
+      fs.readFileSync(path.join(rulesDir, 'CLAUDE.md'), 'utf8'),
+      claudeBeforeBroken,
+      'failing rules sync must not modify sibling rule files'
+    );
+    fs.writeFileSync(path.join(rulesDir, 'AGENTS.md'), existingAgentsBefore, 'utf8');
+
+    // Symlinked AGENTS.md must be refused without touching the target outside the project.
+    const symlinkOutside = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-rules-symlink-'));
+    try {
+      const outsideTarget = path.join(symlinkOutside, 'outside.md');
+      fs.writeFileSync(outsideTarget, 'outside-secret\n', 'utf8');
+      fs.rmSync(path.join(rulesDir, 'AGENTS.md'), { force: true });
+      let symlinkCreated = false;
+      try {
+        fs.symlinkSync(outsideTarget, path.join(rulesDir, 'AGENTS.md'), 'file');
+        symlinkCreated = true;
+      } catch (error) {
+        console.log(`Skipping AGENTS.md symlink test: ${error.code || error.message}`);
+      }
+      if (symlinkCreated) {
+        assert.strictEqual(await runRulesExport(rulesDir), false, 'symlinked AGENTS.md must be rejected');
+        assert.strictEqual(
+          fs.readFileSync(outsideTarget, 'utf8'),
+          'outside-secret\n',
+          'symlinked AGENTS.md target must not be modified'
+        );
+      }
+    } finally {
+      fs.rmSync(symlinkOutside, { recursive: true, force: true });
+    }
     console.log('  ✔ export --rules generates rule files, preserves custom instructions, and stays idempotent.');
   } finally {
     fs.rmSync(rulesDir, { recursive: true, force: true });
+  }
+
+  // Test 10d: Optional SKILL.md generation and export
+  console.log('\nTest 10d: Optional SKILL.md export (--skill)');
+  const skillDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-export-skill-'));
+  try {
+    initState(
+      {
+        projectName: 'Skill Demo',
+        templateId: 'web-app',
+        templateTitle: 'Web App',
+        experienceLevel: 'Intermediate',
+        projectIdea: 'An invoice tool for studios.',
+        totalSteps: 6
+      },
+      skillDir
+    );
+    saveContext(
+      {
+        project: { name: 'Skill Demo', idea: 'An invoice tool for studios.' },
+        decisions: {
+          frontendStack: 'Next.js 14',
+          backendStack: 'Node.js',
+          database: 'PostgreSQL',
+          authProvider: 'Clerk',
+          testCommand: 'npm test',
+          lintCommand: 'npm run lint',
+          billingModel: 'Usage-based tiers'
+        }
+      },
+      skillDir
+    );
+
+    const skillText = generateSkill(loadState(skillDir), loadContext(skillDir));
+    assert.strictEqual(
+      skillText,
+      generateSkill(loadState(skillDir), loadContext(skillDir)),
+      'generateSkill deterministic'
+    );
+    assert(skillText.startsWith('---\nname: skill-demo\ndescription: '), 'SKILL.md includes YAML frontmatter');
+    assert(skillText.includes('## Project context'), 'SKILL.md includes Project context section');
+    assert(skillText.includes('An invoice tool for studios.'), 'SKILL.md includes project idea');
+    assert(skillText.includes('## Workflow commands'), 'SKILL.md includes Workflow commands section');
+    assert(skillText.includes('npx build-with-ai next'), 'SKILL.md includes workflow CLI commands');
+    assert(skillText.includes('npm test'), 'SKILL.md includes recorded test command');
+    assert(skillText.includes('## Key decisions'), 'SKILL.md includes Key decisions section');
+    assert(skillText.includes('Usage-based tiers'), 'SKILL.md includes recorded key decisions');
+
+    // Dry run with --skill lists SKILL.md without writing.
+    await runExport(skillDir, { skill: true, dryRun: true, interactive: false });
+    assert(!fs.existsSync(path.join(skillDir, 'SKILL.md')), 'dry run must not create SKILL.md');
+
+    // runExport with skill: true generates SKILL.md alongside standard docs.
+    const withSkill = await runExport(skillDir, { skill: true, interactive: false });
+    assert(withSkill.includes(path.join(skillDir, 'SKILL.md')), 'runExport({ skill: true }) returns SKILL.md');
+    assert.strictEqual(fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'), skillText);
+
+    // Existing SKILL.md is preserved without --force and updated only with --force.
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), 'Custom user skill\n', 'utf8');
+    const preservedSkill = await runExport(skillDir, { skill: true, interactive: false });
+    assert(!preservedSkill.includes(path.join(skillDir, 'SKILL.md')), 'existing SKILL.md is preserved without --force');
+    assert.strictEqual(fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'), 'Custom user skill\n');
+
+    const forcedSkill = await runExport(skillDir, { skill: true, force: true, interactive: false });
+    assert(forcedSkill.includes(path.join(skillDir, 'SKILL.md')), '--force overwrites SKILL.md');
+    assert.strictEqual(fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'), skillText);
+
+    // Custom outDir works for SKILL.md too.
+    const outPreview = await runSkillExport(skillDir, { outDir: 'skill-out' });
+    assert.deepStrictEqual(outPreview, [path.join(skillDir, 'skill-out', 'SKILL.md')]);
+    assert.strictEqual(fs.readFileSync(path.join(skillDir, 'skill-out', 'SKILL.md'), 'utf8'), skillText);
+
+    // Symlinked SKILL.md must be refused even with --force.
+    const skillOutside = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-skill-symlink-'));
+    try {
+      const outsideFile = path.join(skillOutside, 'target.md');
+      fs.writeFileSync(outsideFile, 'do-not-overwrite\n', 'utf8');
+      fs.rmSync(path.join(skillDir, 'SKILL.md'), { force: true });
+      let symlinkCreated = false;
+      try {
+        fs.symlinkSync(outsideFile, path.join(skillDir, 'SKILL.md'), 'file');
+        symlinkCreated = true;
+      } catch (error) {
+        console.log(`Skipping SKILL.md symlink test: ${error.code || error.message}`);
+      }
+      if (symlinkCreated) {
+        assert.strictEqual(
+          await runSkillExport(skillDir, { force: true }),
+          false,
+          'symlinked SKILL.md must fail even with --force'
+        );
+        assert.strictEqual(
+          fs.readFileSync(outsideFile, 'utf8'),
+          'do-not-overwrite\n',
+          'symlinked SKILL.md target must not be modified'
+        );
+        fs.rmSync(path.join(skillDir, 'SKILL.md'), { force: true });
+      }
+    } finally {
+      fs.rmSync(skillOutside, { recursive: true, force: true });
+    }
+
+    // CLI integration: `export --rules --skill` syncs AGENTS.md and writes SKILL.md without clobbering user text.
+    const cliDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-cli-export-skill-'));
+    try {
+      initState(
+        {
+          projectName: 'CLI Skill Demo',
+          templateId: 'web-app',
+          templateTitle: 'Web App',
+          experienceLevel: 'Intermediate',
+          projectIdea: 'CLI skill test.',
+          totalSteps: 6
+        },
+        cliDir
+      );
+      saveContext(
+        { project: { name: 'CLI Skill Demo', idea: 'CLI skill test.' }, decisions: { database: 'SQLite' } },
+        cliDir
+      );
+      fs.writeFileSync(path.join(cliDir, 'AGENTS.md'), '# Existing AGENTS\n\nCustom instructions.\n', 'utf8');
+      const cliRes = spawnSync(
+        process.execPath,
+        [path.join(__dirname, '..', 'bin', 'cli.js'), 'export', '--rules', '--skill'],
+        { cwd: cliDir, encoding: 'utf8' }
+      );
+      assert.strictEqual(cliRes.status, 0, `export --rules --skill must succeed: ${cliRes.stderr}`);
+      assert(fs.existsSync(path.join(cliDir, 'SKILL.md')), 'CLI export --rules --skill writes SKILL.md');
+      assert(!fs.existsSync(path.join(cliDir, 'README.md')), 'CLI export --rules --skill does not generate README.md');
+      const cliAgents = fs.readFileSync(path.join(cliDir, 'AGENTS.md'), 'utf8');
+      assert(cliAgents.includes('Custom instructions.') && cliAgents.includes('SQLite'), 'CLI merges AGENTS.md safely');
+
+      // Re-running `export --rules` after updating a decision updates the managed block in AGENTS.md in place.
+      saveContext(
+        { project: { name: 'CLI Skill Demo', idea: 'CLI skill test.' }, decisions: { database: 'PostgreSQL' } },
+        cliDir
+      );
+      await runRulesExport(cliDir);
+      const updatedAgents = fs.readFileSync(path.join(cliDir, 'AGENTS.md'), 'utf8');
+      assert(updatedAgents.includes('Custom instructions.'), 'updated AGENTS.md preserves custom text');
+      assert(updatedAgents.includes('PostgreSQL') && !updatedAgents.includes('SQLite'), 'AGENTS.md updates decision');
+      assert.strictEqual(updatedAgents.split(RULES_BLOCK_START).length - 1, 1, 'AGENTS.md keeps single managed block');
+      await runRulesExport(cliDir);
+      assert.strictEqual(
+        fs.readFileSync(path.join(cliDir, 'AGENTS.md'), 'utf8'),
+        updatedAgents,
+        'repeated AGENTS.md sync is idempotent'
+      );
+    } finally {
+      fs.rmSync(cliDir, { recursive: true, force: true });
+    }
+    console.log('  SKILL.md export preserved existing files and respected overwrite options.');
+  } finally {
+    fs.rmSync(skillDir, { recursive: true, force: true });
   }
 
   // Test 11: Reset Project
@@ -2055,6 +2340,30 @@ async function runTests() {
         /Run `npx build-with-ai init` first\./,
         `${args[0]} should explain how to initialize`
       );
+    }
+    const initializedDir = fs.mkdtempSync(path.join(uninitializedDir, 'initialized-'));
+    initState(
+      {
+        projectName: 'CLI command test',
+        templateId: 'web-app',
+        templateTitle: 'Full-Stack Web Application',
+        experienceLevel: 'Beginner',
+        projectIdea: 'Synthetic CLI test',
+        totalSteps: webAppTemplate.stepCount
+      },
+      initializedDir
+    );
+    assert.strictEqual(isInitialized(initializedDir), true);
+    for (const cwd of [uninitializedDir, initializedDir]) {
+      const unknownCommand = spawnSync(process.execPath, [cliPath, 'nxet'], {
+        cwd,
+        encoding: 'utf8',
+        input: 'n\n',
+        timeout: 5000
+      });
+      assert.strictEqual(unknownCommand.status, 1, 'Unknown commands must exit with status 1');
+      assert.match(unknownCommand.stderr, /unknown command 'nxet'/);
+      assert.doesNotMatch(unknownCommand.stdout, /Would you like to initialize|What would you like to do/);
     }
   } finally {
     fs.rmSync(uninitializedDir, { recursive: true, force: true });
@@ -2466,6 +2775,19 @@ async function runTests() {
       const branchDir = path.join(scopedDir, '.buildwithai', 'branches', 'main');
       const sharedDir = path.join(scopedDir, '.buildwithai');
 
+      const readFastModel = () => {
+        const originalCwd = process.cwd();
+        try {
+          process.chdir(scopedDir);
+          return resolveModel('@fast');
+        } finally {
+          process.chdir(originalCwd);
+        }
+      };
+      fs.writeFileSync(path.join(branchDir, 'config.json'), JSON.stringify({ models: { '@fast': 'main-model' } }));
+      fs.writeFileSync(path.join(sharedDir, 'config.json'), JSON.stringify({ models: { '@fast': 'shared-model' } }));
+      assert.strictEqual(readFastModel(), 'main-model');
+
       // Branch-scoped config + .env win; decoys in the shared root must be ignored.
       fs.writeFileSync(
         path.join(branchDir, 'rules.config.json'),
@@ -2510,10 +2832,12 @@ async function runTests() {
         'branch switch must move the rules config path'
       );
       assert.deepStrictEqual(loadDotEnv(scopedDir), {}, 'a new branch must not inherit another branch .env');
+      assert.strictEqual(readFastModel(), DEFAULT_MODEL_MAPPINGS['@fast']);
       execSync('git checkout main', { cwd: scopedDir, stdio: 'ignore' });
 
-      // Scoping off: both resolve back to the shared root.
+      // Scoping off: all settings resolve back to the shared root.
       delete process.env.BUILD_WITH_AI_BRANCH_SCOPED;
+      assert.strictEqual(readFastModel(), 'shared-model');
       assert.strictEqual(
         getRulesConfigPath(scopedDir),
         path.join(sharedDir, 'rules.config.json'),
@@ -3289,6 +3613,12 @@ async function runTests() {
     Object.keys(PROVIDERS).sort(),
     ['anthropic', 'deepseek', 'gemini', 'groq', 'jev', 'ollama', 'openai', 'together'],
     'All eight providers must be registered'
+  );
+
+  assert.strictEqual(
+    PROVIDERS.groq.defaultBaseUrl,
+    'https://api.groq.com/openai/v1',
+    'Groq must use the OpenAI-compatible API endpoint'
   );
   assert.strictEqual(PROVIDERS.ollama.needsKey, false, 'Ollama must not require a key');
   assert.strictEqual(PROVIDERS.openai.needsKey, true, 'OpenAI must require a key');

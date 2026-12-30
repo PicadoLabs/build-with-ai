@@ -517,14 +517,16 @@ async function testExportRules() {
     assert.strictEqual(listed.dryRun, true);
     assert.ok(listed.files.includes('.cursorrules'));
     assert.ok(listed.files.includes('CLAUDE.md'));
+    assert.ok(listed.files.includes('AGENTS.md'));
     assert.ok(!fs.existsSync(path.join(dir, '.cursorrules')), 'Dry run writes no files');
+    assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')), 'Dry run writes no AGENTS.md');
 
     await host.callNamedTool('complete_step', { decisions: { 'decisions.database': 'PostgreSQL' } });
     const synced = await host.callNamedTool('export_rules');
     assert.ok(!synced.isError, synced.content[0].text);
     const summary = JSON.parse(synced.content[0].text);
     assert.strictEqual(summary.dryRun, false);
-    for (const file of ['.cursorrules', '.windsurfrules', 'CLAUDE.md']) {
+    for (const file of ['.cursorrules', '.windsurfrules', 'CLAUDE.md', 'AGENTS.md']) {
       const filePath = path.join(dir, file);
       assert.ok(fs.existsSync(filePath), `${file} is written`);
       assert.match(fs.readFileSync(filePath, 'utf8'), /PostgreSQL/, `${file} carries the recorded decision`);
