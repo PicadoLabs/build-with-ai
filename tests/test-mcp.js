@@ -249,7 +249,7 @@ async function testSampledStep() {
     assert.match(sampleRequest.params.messages[0].content.text, /Sampling Demo/);
     assert.deepStrictEqual(
       sampleRequest.params.modelPreferences.hints.map((hint) => hint.name),
-      ['Claude Opus 4.6', 'GPT-5.6', 'JEV', 'OpenAI o4'],
+      ['Claude Opus 5.6', 'GPT-6.3 Astra', 'JEV'],
       'recommendedAI is split into model hints'
     );
     console.log('  ✔ The sampling request carries the step prompt, system prompt, maxTokens and model hints.');
