@@ -4136,6 +4136,87 @@ async function runTests() {
     'Invalid explicit maxTokens must throw instead of silently falling back'
   );
 
+  // Anthropic timeout precedence, validation, and genuine timeout error conversion (#329)
+  const savedTimeoutEnv = process.env.ANTHROPIC_TIMEOUT_MS;
+  delete process.env.ANTHROPIC_TIMEOUT_MS;
+  const timeoutDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-timeout-'));
+  try {
+    assert.strictEqual(resolveProviderConfig({ provider: 'anthropic', cwd: timeoutDir }).timeoutMs, null);
+    fs.mkdirSync(path.join(timeoutDir, '.buildwithai'), { recursive: true });
+    fs.writeFileSync(path.join(timeoutDir, '.buildwithai', '.env'), 'ANTHROPIC_TIMEOUT_MS=180000\n');
+    assert.strictEqual(resolveProviderConfig({ provider: 'anthropic', cwd: timeoutDir }).timeoutMs, 180000);
+    process.env.ANTHROPIC_TIMEOUT_MS = '210000';
+    assert.strictEqual(resolveProviderConfig({ provider: 'anthropic', cwd: timeoutDir }).timeoutMs, 210000);
+    assert.strictEqual(
+      resolveProviderConfig({ provider: 'anthropic', cwd: timeoutDir, timeoutMs: '300000' }).timeoutMs,
+      300000,
+      'Explicit timeoutMs must beat env and .env'
+    );
+    assert.strictEqual(
+      resolveProviderConfig({ provider: 'openai', cwd: timeoutDir }).timeoutMs,
+      null,
+      'ANTHROPIC_TIMEOUT_MS must not affect other providers'
+    );
+    for (const bad of ['0', '-5', '1.5', '2147483648']) {
+      assert.throws(
+        () => resolveProviderConfig({ provider: 'anthropic', cwd: timeoutDir, timeoutMs: bad }),
+        (err) => err.code === 'INVALID_TIMEOUT_MS' && /milliseconds/.test(err.message),
+        `Invalid timeoutMs ${bad} must be rejected`
+      );
+    }
+  } finally {
+    if (savedTimeoutEnv === undefined) delete process.env.ANTHROPIC_TIMEOUT_MS;
+    else process.env.ANTHROPIC_TIMEOUT_MS = savedTimeoutEnv;
+    fs.rmSync(timeoutDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  }
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      { timeoutMs: 0, fetchImpl: mockFetch({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }) }
+    ),
+    (err) => err.code === 'INVALID_TIMEOUT_MS',
+    'Invalid explicit options.timeoutMs must throw'
+  );
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      {
+        timeoutMs: 25,
+        fetchImpl: (_url, init) =>
+          new Promise((_, reject) => {
+            init.signal.addEventListener('abort', () => {
+              const abortErr = new Error('The operation was aborted.');
+              abortErr.name = 'AbortError';
+              reject(abortErr);
+            });
+          })
+      }
+    ),
+    (err) => err.code === 'REQUEST_TIMEOUT' && /Request timed out/.test(err.message),
+    'Genuine timeout abort must convert to a clear timeout error'
+  );
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      {
+        timeoutMs: 5000,
+        fetchImpl: async () => {
+          const networkErr = new Error('Caller aborted');
+          networkErr.name = 'AbortError';
+          throw networkErr;
+        }
+      }
+    ),
+    (err) => err.name === 'AbortError' && err.code !== 'REQUEST_TIMEOUT',
+    'Unrelated AbortError before timeout must not be masked as a timeout'
+  );
+
   // End-to-end next --run with mocked Anthropic endpoint: truncated reply must not advance state (#329)
   const anthropicRunDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-anthropic-trunc-'));
   let mockStopReason = 'max_tokens';
