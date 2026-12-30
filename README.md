@@ -117,7 +117,7 @@ npx build-with-ai export --rules
 
 ## Available Templates
 
-`build-with-ai` ships with 14 production-ready workflow templates:
+`build-with-ai` ships with 12 production-ready workflow templates:
 
 | Template ID | Name | Steps | Core Stack |
 | :--- | :--- | :---: | :--- |
@@ -126,8 +126,6 @@ npx build-with-ai export --rules
 | `nextjs-app-router` | Production Next.js App Router Application | 12 | Next.js App Router, TypeScript, Server Actions, database and auth of your choice |
 | `rest-api` | Backend REST API Service | 10 | Node.js, Fastify / Express, PostgreSQL, Zod |
 | `fastapi-backend` | Python FastAPI Microservices | 12 | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic |
-| `go-rest-api` | Production Go REST API | 12 | Go, chi / net/http, pgx, golang-migrate, slog |
-| `rust-axum-api` | Production Rust Axum API | 12 | Rust, Axum, Tokio, SQLx, PostgreSQL, tracing |
 | `mobile-app` | Cross-Platform Mobile App | 15 | React Native, Expo Router, NativeWind, EAS Build |
 | `flutter-app` | Flutter Mobile Application | 16 | Flutter 3.x, Dart, Riverpod / BLoC, Clean Architecture |
 | `electron-app` | Electron Desktop Application | 12 | Electron, Vite, React, IPC Handlers, electron-builder |
@@ -224,10 +222,6 @@ An interactive terminal still gets the original wizard: supplied flags prefill t
 prompts, and omitted values are asked. If stdin is not a terminal and only *some* flags are passed,
 the command fails with the list of missing flags instead of waiting for input.
 
-Commands that still ask questions accept piped answers. If the input stream ends before every
-prompt is answered, the command exits with code 1 and a short message rather than a readline stack trace.
-For an unattended initialization, use `--yes` or provide all four input flags.
-
 ### CI example
 
 ```yaml
@@ -287,7 +281,8 @@ For an unattended initialization, use `--yes` or provide all four input flags.
 The architecture export summarizes the recorded stack, service boundaries, and data models.
 The agent instructions export includes recorded testing commands, style rules, and restricted
 paths. Missing decisions are identified instead of being filled with guessed settings.
-Existing `BUILD_LOG.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `SKILL.md` files are preserved unless you use `--force`.
+Existing `AGENTS.md`, `ARCHITECTURE.md`, and `SKILL.md` files are preserved unless you use `--force`.
+`BUILD_LOG.md` is refreshed on each export, but a file that `export` did not generate is preserved the same way.
 
 ---
 
@@ -460,32 +455,6 @@ my-project/
 ```
 
 ---
-
-## Local workflow benchmark
-
-From a checkout with dependencies installed (`npm ci`), run `npm run benchmark`.
-For JSON alone, run `node tests/benchmark.js`. The benchmark uses no network,
-API key, model, clock or project state.
-
-Each task (orders and notes) requests three modules using two recorded choices,
-a database and a cache. The baseline sends one brief followed by three file
-sections. The guided run renders each request with the production prompt engine,
-which repeats the decisions and output rules. The same scripted responder reads
-only the current section in both runs. It falls back to default choices and
-emits stubs or empty catch blocks when instructions are absent.
-
-Read each task's JSON as follows.
-
-- `retained / checks` counts exact key and value assignments across files.
-  Two choices in three files give six checks. Going from 2/6 to 6/6 adds
-  about 66.7 percentage points (`retentionGainPoints`).
-- `markers` counts findings from the CLI's slop detector. A drop from four
-  findings to zero gives 100% `markerReductionPercent`, calculated as
-  `100 * (baseline - guided) / baseline`. A zero baseline yields `null`.
-- Positive changes indicate improvement. Negative changes indicate regression.
-  Compare results with the same fixtures across revisions. These scores test
-  prompt construction and detection under scripted memory loss. They cannot
-  predict a real model's accuracy or the correctness of generated code.
 
 ## Contributing
 
