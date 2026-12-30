@@ -365,6 +365,8 @@ Exposed tools: `get_workflow_status`, `get_active_prompt`, `complete_step`, `get
 
 Exposed prompts: `build-with-ai` (the current step, available as `/build-with-ai` in editors that support MCP prompts) and `step-1` through `step-N` for every step in the template.
 
+If the server cannot load the project state, `prompts/list` returns an empty list and `prompts/get` reports a project state error. Check that the workflow's `state.json` file is readable before retrying.
+
 Exposed resources: `buildwithai://context`, the project's `context.json` (tech stack and recorded decisions), which editors can attach to the agent's context window.
 
 #### Zero-Key Execution with MCP Sampling
