@@ -11,7 +11,11 @@ const separator = '\n---\n';
 // Model a responder that only remembers instructions in the current file section.
 function respond(prompt) {
   return prompt.split(separator).map((section) => {
-    const [, path] = section.match(/Build (\S+\.js)/);
+    const pathMatch = section.match(/Build (\S+\.js)/);
+    if (!pathMatch) {
+      throw new Error(`Could not determine target file path from section: ${section}`);
+    }
+    const [, path] = pathMatch;
     const database = section.match(/\b(PostgreSQL|SQLite)\b/)?.[1] || 'MySQL';
     const cache = section.match(/\b(Redis|Memory)\b/)?.[1] || 'None';
     const content = [`exports.database = '${database}';`, `exports.cache = '${cache}';`];
@@ -31,7 +35,12 @@ function score(files, decisions) {
     }
   }
   const checks = files.length * expected.length;
-  return { retained, checks, retentionPercent: (100 * retained) / checks, markers: detectSlopMarkers(files).length };
+  return {
+    retained,
+    checks,
+    retentionPercent: checks ? (100 * retained) / checks : 0,
+    markers: detectSlopMarkers(files).length
+  };
 }
 
 function benchmark({ name, decisions, modules }) {

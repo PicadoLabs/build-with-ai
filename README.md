@@ -117,14 +117,17 @@ npx build-with-ai export --rules
 
 ## Available Templates
 
-`build-with-ai` ships with 11 production-ready workflow templates:
+`build-with-ai` ships with 14 production-ready workflow templates:
 
 | Template ID | Name | Steps | Core Stack |
 | :--- | :--- | :---: | :--- |
 | `web-app` | Full-Stack Web Application | 23 | Next.js / React, Tailwind CSS, Prisma, PostgreSQL |
 | `saas-mvp` | Modern SaaS MVP | 15 | Next.js App Router, Supabase, Stripe, Resend |
+| `nextjs-app-router` | Production Next.js App Router Application | 12 | Next.js App Router, TypeScript, Server Actions, database and auth of your choice |
 | `rest-api` | Backend REST API Service | 10 | Node.js, Fastify / Express, PostgreSQL, Zod |
 | `fastapi-backend` | Python FastAPI Microservices | 12 | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic |
+| `go-rest-api` | Production Go REST API | 12 | Go, chi / net/http, pgx, golang-migrate, slog |
+| `rust-axum-api` | Production Rust Axum API | 12 | Rust, Axum, Tokio, SQLx, PostgreSQL, tracing |
 | `mobile-app` | Cross-Platform Mobile App | 15 | React Native, Expo Router, NativeWind, EAS Build |
 | `flutter-app` | Flutter Mobile Application | 16 | Flutter 3.x, Dart, Riverpod / BLoC, Clean Architecture |
 | `electron-app` | Electron Desktop Application | 12 | Electron, Vite, React, IPC Handlers, electron-builder |
@@ -220,6 +223,10 @@ the existing `.buildwithai/` state untouched.
 An interactive terminal still gets the original wizard: supplied flags prefill the matching
 prompts, and omitted values are asked. If stdin is not a terminal and only *some* flags are passed,
 the command fails with the list of missing flags instead of waiting for input.
+
+Commands that still ask questions accept piped answers. If the input stream ends before every
+prompt is answered, the command exits with code 1 and a short message rather than a readline stack trace.
+For an unattended initialization, use `--yes` or provide all four input flags.
 
 ### CI example
 
