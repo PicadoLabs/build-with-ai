@@ -983,6 +983,44 @@ async function runTests() {
   );
   console.log('  ✔ Clipboard reading falls back to null and returns text when available.');
 
+  // A prompt copied by next is not an AI response. Reject it before any workflow writes.
+  const clipboardGuardDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-clipboard-guard-'));
+  try {
+    const preload = path.join(clipboardGuardDir, 'clipboard.cjs');
+    const cli = path.join(__dirname, '..', 'bin', 'cli.js');
+    const storage = getStorageDir(tempDir);
+    const beforeState = fs.readFileSync(path.join(storage, 'state.json'));
+    const beforeContext = fs.readFileSync(path.join(storage, 'context.json'));
+    const beforeHistory = fs.readdirSync(path.join(storage, 'history'));
+    assert.strictEqual(fs.existsSync(getSnapshotsDir(tempDir)), false);
+    for (const [flag, text] of [
+      ['--from-clipboard', res1.resolvedPrompt],
+      ['--auto', res1.resolvedPrompt.replace(/\n/g, '\r\n') + '\r\n']
+    ]) {
+      fs.writeFileSync(
+        preload,
+        'require(' +
+          JSON.stringify(require.resolve('../lib/clipboard')) +
+          ').readFromClipboard = async () => ' +
+          JSON.stringify(text) +
+          ';'
+      );
+      const result = spawnSync(process.execPath, ['--require', preload, cli, 'done', flag], {
+        cwd: tempDir,
+        encoding: 'utf8',
+        timeout: 5000
+      });
+      assert.strictEqual(result.status, 1);
+      assert.match(result.stderr, /Clipboard still contains the current step prompt/);
+      assert.deepStrictEqual(fs.readFileSync(path.join(storage, 'state.json')), beforeState);
+      assert.deepStrictEqual(fs.readFileSync(path.join(storage, 'context.json')), beforeContext);
+      assert.deepStrictEqual(fs.readdirSync(path.join(storage, 'history')), beforeHistory);
+      assert.strictEqual(fs.existsSync(getSnapshotsDir(tempDir)), false);
+    }
+  } finally {
+    fs.rmSync(clipboardGuardDir, { recursive: true, force: true });
+  }
+
   // Test 4c: OSC 52 clipboard fallback for remote/headless sessions (#199)
   console.log('\n▶ Test 4c: OSC 52 Clipboard Fallback');
   const oscWrites = [];
@@ -1816,6 +1854,60 @@ async function runTests() {
   assert(!preservedPaths.includes(path.join(tempDir, 'AGENTS.md')));
   assert.strictEqual(fs.readFileSync(path.join(tempDir, 'ARCHITECTURE.md'), 'utf8'), 'My architecture notes');
   assert.strictEqual(fs.readFileSync(path.join(tempDir, 'AGENTS.md'), 'utf8'), 'My agent instructions');
+
+  const buildLogPath = path.join(tempDir, 'BUILD_LOG.md');
+  const userBuildLog = 'My own build notes';
+  fs.writeFileSync(buildLogPath, userBuildLog, 'utf8');
+  const originalBuildLogMtime = fs.statSync(buildLogPath).mtimeMs;
+  const dryRunOutput = [];
+  const originalLog = console.log;
+  console.log = (...args) => dryRunOutput.push(args.join(' '));
+  try {
+    await runExport(tempDir, { dryRun: true, interactive: false });
+  } finally {
+    console.log = originalLog;
+  }
+  assert(
+    dryRunOutput.some((line) => line.includes('BUILD_LOG.md (exists; will be preserved)')),
+    'Dry run must report that an existing BUILD_LOG.md will be preserved'
+  );
+  assert.strictEqual(
+    dryRunOutput.filter((line) => line.includes('BUILD_LOG.md')).length,
+    1,
+    'Dry run must list the existing BUILD_LOG.md exactly once'
+  );
+  assert.strictEqual(fs.readFileSync(buildLogPath, 'utf8'), userBuildLog, 'Dry run must not change BUILD_LOG.md');
+  assert.strictEqual(fs.statSync(buildLogPath).mtimeMs, originalBuildLogMtime, 'Dry run must not rewrite BUILD_LOG.md');
+
+  const preservedBuildLogPaths = await runExport(tempDir, { interactive: false });
+  assert(!preservedBuildLogPaths.includes(buildLogPath), 'Preserved BUILD_LOG.md must not be reported as written');
+  assert.strictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    'Normal export must preserve an existing BUILD_LOG.md'
+  );
+
+  dryRunOutput.length = 0;
+  console.log = (...args) => dryRunOutput.push(args.join(' '));
+  try {
+    await runExport(tempDir, { dryRun: true, force: true, interactive: false });
+  } finally {
+    console.log = originalLog;
+  }
+  const forcedBuildLogLines = dryRunOutput.filter((line) => line.includes('BUILD_LOG.md'));
+  assert.strictEqual(forcedBuildLogLines.length, 1, 'Forced dry run must list BUILD_LOG.md exactly once');
+  assert(!forcedBuildLogLines[0].includes('preserved'), 'Forced dry run must not claim BUILD_LOG.md is preserved');
+  assert.strictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    'Dry run with --force must not change BUILD_LOG.md'
+  );
+  await runExport(tempDir, { force: true, interactive: false });
+  assert.notStrictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    '--force must overwrite an existing BUILD_LOG.md'
+  );
   await runExport(tempDir, { force: true });
   assert.notStrictEqual(fs.readFileSync(path.join(tempDir, 'ARCHITECTURE.md'), 'utf8'), 'My architecture notes');
   assert.notStrictEqual(fs.readFileSync(path.join(tempDir, 'AGENTS.md'), 'utf8'), 'My agent instructions');
@@ -2457,6 +2549,30 @@ async function runTests() {
         /Run `npx build-with-ai init` first\./,
         `${args[0]} should explain how to initialize`
       );
+    }
+    const initializedDir = fs.mkdtempSync(path.join(uninitializedDir, 'initialized-'));
+    initState(
+      {
+        projectName: 'CLI command test',
+        templateId: 'web-app',
+        templateTitle: 'Full-Stack Web Application',
+        experienceLevel: 'Beginner',
+        projectIdea: 'Synthetic CLI test',
+        totalSteps: webAppTemplate.stepCount
+      },
+      initializedDir
+    );
+    assert.strictEqual(isInitialized(initializedDir), true);
+    for (const cwd of [uninitializedDir, initializedDir]) {
+      const unknownCommand = spawnSync(process.execPath, [cliPath, 'nxet'], {
+        cwd,
+        encoding: 'utf8',
+        input: 'n\n',
+        timeout: 5000
+      });
+      assert.strictEqual(unknownCommand.status, 1, 'Unknown commands must exit with status 1');
+      assert.match(unknownCommand.stderr, /unknown command 'nxet'/);
+      assert.doesNotMatch(unknownCommand.stdout, /Would you like to initialize|What would you like to do/);
     }
   } finally {
     fs.rmSync(uninitializedDir, { recursive: true, force: true });
