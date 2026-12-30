@@ -10,7 +10,8 @@
       "goal": "Define the extension category, user trigger context, and core browser interaction model.",
       "requires": [
         "project.name",
-        "project.idea"
+        "project.idea",
+        "project.experienceLevel"
       ],
       "writes": [
         "decisions.extensionType",
@@ -28,7 +29,8 @@
       "goal": "Map out the popup UI, options page, and content script injection points for V1.",
       "requires": [
         "decisions.extensionType",
-        "decisions.triggerContext"
+        "decisions.triggerContext",
+        "project.name"
       ],
       "writes": [
         "decisions.uiSurfaces",
@@ -46,7 +48,8 @@
       "goal": "Select Vite, framework (React/Vanilla), and extension-specific bundling configuration.",
       "requires": [
         "project.experienceLevel",
-        "decisions.uiSurfaces"
+        "decisions.uiSurfaces",
+        "project.name"
       ],
       "writes": [
         "decisions.buildTool",
@@ -58,7 +61,7 @@
         "package.json",
         "vite.config.ts"
       ],
-      "prompt": "Select the build stack for \"{{project.name}}\" Chrome Extension with UI surfaces: {{decisions.uiSurfaces}}:\n1. Build tool: Vite with `@crxjs/vite-plugin` (recommended) or webpack with `webpack-extension-manifest-plugin`.\n2. UI framework: React 18 + TypeScript (for complex UI) or Vanilla JS/TS (for lightweight extensions).\n3. Styling: Tailwind CSS with preflight reset scoped to extension shadow DOM.\n4. State management: Zustand or jotai for shared state between popup and content scripts via chrome.storage.\n5. Testing: Vitest for unit tests, Playwright for E2E tests of the popup UI.\n6. Provide the complete project initialization commands."
+      "prompt": "Select the build stack for \"{{project.name}}\" Chrome Extension with UI surfaces: {{decisions.uiSurfaces}}:\n1. Choose a build tool: Vite with `@crxjs/vite-plugin` (recommended) or webpack with `webpack-extension-manifest-plugin`.\n2. Choose a UI framework: React 18 + TypeScript (for complex UI) or Vanilla JS/TS (for lightweight extensions).\n3. Styling: Tailwind CSS with preflight reset scoped to extension shadow DOM.\n4. State management: Zustand or jotai for shared state between popup and content scripts via chrome.storage.\n5. Testing: Vitest for unit tests, Playwright for E2E tests of the popup UI.\n6. Provide the complete project initialization commands."
     },
     {
       "id": "step-04-manifest",
@@ -68,7 +71,8 @@
       "requires": [
         "decisions.extensionType",
         "decisions.uiSurfaces",
-        "decisions.buildTool"
+        "decisions.buildTool",
+        "project.name"
       ],
       "writes": [
         "decisions.manifestConfig"
@@ -87,7 +91,8 @@
       "goal": "Implement the service worker for extension lifecycle events, message routing, and API calls.",
       "requires": [
         "decisions.manifestConfig",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.serviceWorkerLogic"
@@ -106,7 +111,8 @@
       "goal": "Implement content scripts that safely interact with host page DOM and communicate with the service worker.",
       "requires": [
         "decisions.serviceWorkerLogic",
-        "decisions.uiSurfaces"
+        "decisions.uiSurfaces",
+        "project.name"
       ],
       "writes": [
         "decisions.contentScriptLogic"
@@ -126,7 +132,8 @@
       "goal": "Build the extension popup with React, connected to chrome.storage for persistent settings and state.",
       "requires": [
         "decisions.uiFramework",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.popupComponents"
@@ -147,7 +154,8 @@
       "goal": "Build a full-page settings UI allowing users to configure extension behavior and manage stored data.",
       "requires": [
         "decisions.popupComponents",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.optionsPage"
@@ -167,7 +175,8 @@
       "goal": "Define the chrome.storage schema, message type system, and cross-context communication patterns.",
       "requires": [
         "decisions.mvpFeatures",
-        "decisions.serviceWorkerLogic"
+        "decisions.serviceWorkerLogic",
+        "project.name"
       ],
       "writes": [
         "decisions.storageSchema",
@@ -188,7 +197,8 @@
       "title": "Icons, Screenshots & Promo Assets",
       "goal": "Create and optimize all required extension icons and Chrome Web Store promotional assets.",
       "requires": [
-        "decisions.manifestConfig"
+        "decisions.manifestConfig",
+        "project.name"
       ],
       "writes": [
         "decisions.storeAssets"
@@ -208,7 +218,8 @@
       "goal": "Test message passing, storage logic, popup rendering, and end-to-end flows in a real browser.",
       "requires": [
         "decisions.popupComponents",
-        "decisions.serviceWorkerLogic"
+        "decisions.serviceWorkerLogic",
+        "project.name"
       ],
       "writes": [
         "decisions.testSuite"
@@ -228,7 +239,8 @@
       "goal": "Package, submit, and automate the publishing of the extension to the Chrome Web Store.",
       "requires": [
         "decisions.storeAssets",
-        "decisions.testSuite"
+        "decisions.testSuite",
+        "project.name"
       ],
       "writes": [
         "decisions.publishedExtensionId"

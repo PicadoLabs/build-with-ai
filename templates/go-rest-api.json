@@ -70,7 +70,7 @@
       "phase": "Design",
       "title": "REST API Contracts & Error Envelope",
       "goal": "Define routes, request and response payloads, status codes, pagination, and a consistent JSON error envelope.",
-      "requires": ["decisions.coreResources", "decisions.schemaDesign", "decisions.apiConsumers"],
+      "requires": ["decisions.coreResources", "decisions.schemaDesign", "decisions.apiConsumers", "project.name"],
       "writes": ["decisions.endpointList", "decisions.errorContract"],
       "expectedOutput": "Endpoint table, request/response JSON schemas, pagination conventions, and an OpenAPI specification outline.",
       "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
@@ -87,7 +87,8 @@
         "decisions.errorContract",
         "decisions.repositoryLayer",
         "decisions.configuration",
-        "decisions.loggingSetup"
+        "decisions.loggingSetup",
+        "project.name"
       ],
       "writes": ["decisions.httpHandlers"],
       "expectedOutput": "Router setup in cmd/api, handler functions per resource, JSON helpers, validation, and middleware for request IDs, logging, recovery, and CORS.",
@@ -105,7 +106,7 @@
       "phase": "Security",
       "title": "Authentication & Authorization Middleware",
       "goal": "Add secure password storage, token issuance and verification, and reusable authorization middleware.",
-      "requires": ["decisions.endpointList", "decisions.httpHandlers", "decisions.schemaDesign"],
+      "requires": ["decisions.endpointList", "decisions.httpHandlers", "decisions.schemaDesign", "project.name"],
       "writes": ["decisions.authImplementation"],
       "expectedOutput": "Register and login endpoints, Argon2id or bcrypt password hashing, signed JWT or session handling, auth middleware, and role checks.",
       "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
@@ -117,7 +118,7 @@
       "phase": "Testing",
       "title": "Unit Tests & Table-Driven Tests",
       "goal": "Write fast, isolated unit tests for services, validation, handlers, and middleware using idiomatic Go testing.",
-      "requires": ["decisions.repositoryLayer", "decisions.httpHandlers", "decisions.authImplementation"],
+      "requires": ["decisions.repositoryLayer", "decisions.httpHandlers", "decisions.authImplementation", "project.name"],
       "writes": ["decisions.unitTests"],
       "expectedOutput": "Table-driven unit tests with fakes or mocks, httptest handler tests, and coverage commands.",
       "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
@@ -133,7 +134,7 @@
       "phase": "Testing",
       "title": "Integration Tests with PostgreSQL",
       "goal": "Add end-to-end integration tests against a real PostgreSQL instance started as part of the test suite.",
-      "requires": ["decisions.httpHandlers", "decisions.authImplementation", "decisions.migrationStrategy"],
+      "requires": ["decisions.httpHandlers", "decisions.authImplementation", "decisions.migrationStrategy", "project.name"],
       "writes": ["decisions.integrationTests"],
       "expectedOutput": "Integration test setup with a disposable PostgreSQL container or test database, migrations applied per run, and end-to-end API test cases.",
       "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
@@ -149,7 +150,8 @@
         "decisions.goModulePath",
         "decisions.projectLayout",
         "decisions.configuration",
-        "decisions.techStack"
+        "decisions.techStack",
+        "project.name"
       ],
       "writes": ["decisions.containerImage"],
       "expectedOutput": "Multi-stage Dockerfile (static or distroless runtime, non-root user, cached module layers), .dockerignore, healthcheck, and docker-compose.yml for local API and PostgreSQL.",
@@ -166,7 +168,8 @@
         "decisions.containerImage",
         "decisions.configuration",
         "decisions.loggingSetup",
-        "decisions.httpHandlers"
+        "decisions.httpHandlers",
+        "project.name"
       ],
       "writes": ["decisions.deployedApiUrl", "decisions.observabilitySetup"],
       "expectedOutput": "Deployment manifest or platform configuration, /metrics exposition, alerting checklist, and documented release/rollback steps.",

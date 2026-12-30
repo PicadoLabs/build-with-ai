@@ -10,7 +10,8 @@
       "goal": "Clarify the app category, target users, and core job-to-be-done to validate the mobile use case.",
       "requires": [
         "project.name",
-        "project.idea"
+        "project.idea",
+        "project.experienceLevel"
       ],
       "writes": [
         "decisions.targetUsers",
@@ -27,7 +28,8 @@
       "title": "MVP Screen Map & Feature Scope",
       "goal": "Map out the minimum viable screen set and user flows to validate the core value proposition.",
       "requires": [
-        "decisions.coreJobToBeDone"
+        "decisions.coreJobToBeDone",
+        "project.name"
       ],
       "writes": [
         "decisions.screenMap",
@@ -45,7 +47,8 @@
       "goal": "Select the Expo SDK version, navigation library, state management, styling approach, and backend strategy.",
       "requires": [
         "project.experienceLevel",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.expoSdk",
@@ -60,7 +63,7 @@
         "package.json",
         "app.json"
       ],
-      "prompt": "Select the technical stack for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. Expo SDK version and managed vs bare workflow decision.\n2. Navigation: Expo Router v3 (file-based, recommended) or React Navigation v7.\n3. State management: Zustand (simple), Jotai (atomic), or TanStack Query (server state).\n4. Styling: NativeWind (Tailwind-like) or Tamagui (performance-focused).\n5. Backend: Supabase (Postgres + Auth + Storage + Realtime) or Firebase.\n6. Additional libraries: image picker, camera, notifications, maps (if needed for features: {{decisions.mvpFeatures}})."
+      "prompt": "Select the technical stack for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. Expo SDK version and managed vs bare workflow decision.\n2. Navigation: Expo Router v3 (file-based, recommended) or React Navigation v7.\n3. Choose a state management approach: Zustand (simple), Jotai (atomic), or TanStack Query (server state).\n4. Styling: NativeWind (Tailwind-like) or Tamagui (performance-focused).\n5. Backend: Supabase (Postgres + Auth + Storage + Realtime) or Firebase.\n6. Additional libraries: image picker, camera, notifications, maps (if needed for features: {{decisions.mvpFeatures}})."
     },
     {
       "id": "step-04-data-schema",
@@ -69,7 +72,8 @@
       "goal": "Design the backend data schema and decide on offline-first vs online-only data strategy.",
       "requires": [
         "decisions.backendStrategy",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.dataModels",
@@ -90,7 +94,8 @@
       "requires": [
         "decisions.expoSdk",
         "decisions.navigationLib",
-        "decisions.stylingApproach"
+        "decisions.stylingApproach",
+        "project.name"
       ],
       "writes": [
         "decisions.projectSetup"
@@ -112,7 +117,8 @@
       "goal": "Build the full navigation tree using Expo Router with tab bars, stacks, and modal patterns.",
       "requires": [
         "decisions.screenMap",
-        "decisions.navigationLib"
+        "decisions.navigationLib",
+        "project.name"
       ],
       "writes": [
         "decisions.navigationStructure"
@@ -134,7 +140,8 @@
       "goal": "Implement login, signup, and session persistence with the chosen backend auth provider.",
       "requires": [
         "decisions.backendStrategy",
-        "decisions.navigationStructure"
+        "decisions.navigationStructure",
+        "project.name"
       ],
       "writes": [
         "decisions.authImplementation"
@@ -157,7 +164,8 @@
       "requires": [
         "decisions.dataModels",
         "decisions.stylingApproach",
-        "decisions.authImplementation"
+        "decisions.authImplementation",
+        "project.name"
       ],
       "writes": [
         "decisions.coreComponents"
@@ -177,7 +185,8 @@
       "title": "Push Notifications with Expo Notifications",
       "goal": "Configure push notifications, request permissions, and handle foreground/background notification routing.",
       "requires": [
-        "decisions.projectSetup"
+        "decisions.projectSetup",
+        "project.name"
       ],
       "writes": [
         "decisions.pushNotifications"
@@ -197,7 +206,8 @@
       "goal": "Implement optimistic UI updates and background sync to handle intermittent connectivity.",
       "requires": [
         "decisions.offlineStrategy",
-        "decisions.dataModels"
+        "decisions.dataModels",
+        "project.name"
       ],
       "writes": [
         "decisions.syncImplementation"
@@ -216,7 +226,8 @@
       "title": "Performance Optimization & App Size Reduction",
       "goal": "Profile and optimize render performance, list virtualization, image loading, and bundle size.",
       "requires": [
-        "decisions.coreComponents"
+        "decisions.coreComponents",
+        "project.name"
       ],
       "writes": [
         "decisions.performanceOptimizations"
@@ -235,7 +246,8 @@
       "title": "Testing: Unit, Component & E2E with Maestro",
       "goal": "Write unit tests for business logic, component tests with React Native Testing Library, and E2E flows with Maestro.",
       "requires": [
-        "decisions.coreComponents"
+        "decisions.coreComponents",
+        "project.name"
       ],
       "writes": [
         "decisions.testStrategy"
@@ -254,7 +266,8 @@
       "title": "EAS Build Configuration & Internal Testing",
       "goal": "Configure EAS Build for development, preview, and production build profiles.",
       "requires": [
-        "decisions.projectSetup"
+        "decisions.projectSetup",
+        "project.name"
       ],
       "writes": [
         "decisions.easBuildConfig"
@@ -273,7 +286,8 @@
       "title": "App Store & Google Play Submission",
       "goal": "Prepare store listings, screenshots, metadata, and submit builds to App Store Connect and Google Play Console.",
       "requires": [
-        "decisions.easBuildConfig"
+        "decisions.easBuildConfig",
+        "project.name"
       ],
       "writes": [
         "decisions.storeListings"
@@ -289,7 +303,8 @@
       "title": "Crash Reporting, Analytics & Post-Launch Monitoring",
       "goal": "Set up Sentry for crash reporting, Expo Analytics for usage metrics, and alerting for critical errors.",
       "requires": [
-        "decisions.storeListings"
+        "decisions.storeListings",
+        "project.name"
       ],
       "writes": [
         "decisions.monitoringSetup"

@@ -10,7 +10,8 @@
       "goal": "Clarify the agent's primary task domain, input/output contract, and the problem RAG specifically solves.",
       "requires": [
         "project.name",
-        "project.idea"
+        "project.idea",
+        "project.experienceLevel"
       ],
       "writes": [
         "decisions.agentDomain",
@@ -28,7 +29,8 @@
       "goal": "Choose the agent reasoning pattern (ReAct, CoT, Plan-and-Execute) and tool-use strategy.",
       "requires": [
         "decisions.agentDomain",
-        "decisions.ragNeed"
+        "decisions.ragNeed",
+        "project.name"
       ],
       "writes": [
         "decisions.reasoningPattern",
@@ -37,7 +39,7 @@
       "expectedOutput": "Selected reasoning pattern, tool list with function signatures, and orchestration framework choice.",
       "recommendedAI": "@reasoning",
       "targetFiles": [],
-      "prompt": "Design the architecture for \"{{project.name}}\" (domain: {{decisions.agentDomain}}, RAG needed: {{decisions.ragNeed}}):\n1. Reasoning pattern: ReAct (Reason + Act, good for tool use), Chain-of-Thought (good for reasoning tasks), or Plan-and-Execute (good for multi-step tasks).\n2. Orchestration framework: LangChain (rich ecosystem), LlamaIndex (RAG-focused), direct OpenAI API with function calling, or LangGraph (for complex stateful agents).\n3. List the tools/functions the agent can invoke (name, description, input schema, output schema).\n4. Define the agent loop: how many maximum iterations? When does it stop? How does it handle tool errors?\n5. Decide on memory: no memory (stateless per request), conversation history window, or persistent long-term memory."
+      "prompt": "Design the architecture for \"{{project.name}}\" (domain: {{decisions.agentDomain}}, RAG needed: {{decisions.ragNeed}}):\n1. Choose a reasoning pattern: ReAct (Reason + Act, good for tool use), Chain-of-Thought (good for reasoning tasks), or Plan-and-Execute (good for multi-step tasks).\n2. Orchestration framework: LangChain (rich ecosystem), LlamaIndex (RAG-focused), direct OpenAI API with function calling, or LangGraph (for complex stateful agents).\n3. List the tools/functions the agent can invoke (name, description, input schema, output schema).\n4. Define the agent loop: how many maximum iterations? When does it stop? How does it handle tool errors?\n5. Decide on memory: no memory (stateless per request), conversation history window, or persistent long-term memory."
     },
     {
       "id": "step-03-tech-stack",
@@ -46,7 +48,8 @@
       "goal": "Select the LLM provider, embedding model, vector database, and backend API framework.",
       "requires": [
         "project.experienceLevel",
-        "decisions.reasoningPattern"
+        "decisions.reasoningPattern",
+        "project.name"
       ],
       "writes": [
         "decisions.llmProvider",
@@ -60,7 +63,7 @@
         "requirements.txt",
         "package.json"
       ],
-      "prompt": "Select the AI stack for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. LLM: OpenAI GPT-4o (best reasoning + function calling), Anthropic Claude 3.5 Sonnet (best for long context), Google Gemini 1.5 Pro (best multimodal + 1M context), or local via Ollama (zero cost, private).\n2. Embedding model: `text-embedding-3-small` (1536 dims, fast, cheap) or `text-embedding-3-large` (3072 dims, more accurate).\n3. Vector database: Pinecone (managed, scalable), Weaviate (self-hosted or cloud, rich filtering), ChromaDB (local dev, easy setup), or pgvector (if already using PostgreSQL).\n4. Backend framework: FastAPI (Python, async, auto-docs) or Express/Fastify (Node.js, if full-stack JS is preferred).\n5. Justify based on experience level {{project.experienceLevel}} and the agent's scale requirements."
+      "prompt": "Select the AI stack for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. LLM: OpenAI GPT-4o (best reasoning + function calling), Anthropic Claude 3.5 Sonnet (best for long context), Google Gemini 1.5 Pro (best multimodal + 1M context), or local via Ollama (zero cost, private).\n2. Choose an embedding model: `text-embedding-3-small` (1536 dims, fast, cheap) or `text-embedding-3-large` (3072 dims, more accurate).\n3. Vector database: Pinecone (managed, scalable), Weaviate (self-hosted or cloud, rich filtering), ChromaDB (local dev, easy setup), or pgvector (if already using PostgreSQL).\n4. Choose a backend framework: FastAPI (Python, async, auto-docs) or Express/Fastify (Node.js, if full-stack JS is preferred).\n5. Justify based on experience level {{project.experienceLevel}} and the agent's scale requirements."
     },
     {
       "id": "step-04-data-ingestion",
@@ -69,7 +72,8 @@
       "goal": "Build the ETL pipeline to load, clean, chunk, and store documents in the vector database.",
       "requires": [
         "decisions.vectorDb",
-        "decisions.embeddingModel"
+        "decisions.embeddingModel",
+        "project.name"
       ],
       "writes": [
         "decisions.ingestionPipeline"
@@ -89,7 +93,8 @@
       "goal": "Design the retrieval pipeline: similarity search, re-ranking, and context window assembly.",
       "requires": [
         "decisions.ingestionPipeline",
-        "decisions.vectorDb"
+        "decisions.vectorDb",
+        "project.name"
       ],
       "writes": [
         "decisions.retrievalStrategy"
@@ -109,7 +114,8 @@
       "goal": "Write the agent system prompt defining its persona, behavior constraints, output format, and citation style.",
       "requires": [
         "decisions.agentDomain",
-        "decisions.retrievalStrategy"
+        "decisions.retrievalStrategy",
+        "project.name"
       ],
       "writes": [
         "decisions.systemPrompt"
@@ -129,7 +135,8 @@
       "goal": "Implement the agent's tools as callable functions with JSON Schema definitions for the LLM.",
       "requires": [
         "decisions.agentTools",
-        "decisions.llmProvider"
+        "decisions.llmProvider",
+        "project.name"
       ],
       "writes": [
         "decisions.toolImplementations"
@@ -150,7 +157,8 @@
       "requires": [
         "decisions.systemPrompt",
         "decisions.toolImplementations",
-        "decisions.retrievalStrategy"
+        "decisions.retrievalStrategy",
+        "project.name"
       ],
       "writes": [
         "decisions.agentLoop"
@@ -170,7 +178,8 @@
       "goal": "Expose the agent as a REST API with SSE streaming, conversation session management, and auth.",
       "requires": [
         "decisions.backendFramework",
-        "decisions.agentLoop"
+        "decisions.agentLoop",
+        "project.name"
       ],
       "writes": [
         "decisions.apiSpec"
@@ -190,7 +199,8 @@
       "title": "Chat UI with Streaming Response Display",
       "goal": "Build a clean chat interface displaying streamed agent responses with source citations.",
       "requires": [
-        "decisions.apiSpec"
+        "decisions.apiSpec",
+        "project.name"
       ],
       "writes": [
         "decisions.chatUI"
@@ -210,7 +220,8 @@
       "goal": "Measure retrieval precision, answer faithfulness, and response relevance using RAGAS or custom metrics.",
       "requires": [
         "decisions.agentLoop",
-        "decisions.retrievalStrategy"
+        "decisions.retrievalStrategy",
+        "project.name"
       ],
       "writes": [
         "decisions.evalMetrics"
@@ -231,7 +242,8 @@
       "goal": "Add LangSmith or Langfuse tracing, structured logging, and OpenAI cost tracking.",
       "requires": [
         "decisions.agentLoop",
-        "decisions.backendFramework"
+        "decisions.backendFramework",
+        "project.name"
       ],
       "writes": [
         "decisions.observability"
@@ -251,7 +263,8 @@
       "goal": "Test tool implementations, agent orchestration, and adversarial prompts trying to break the agent.",
       "requires": [
         "decisions.toolImplementations",
-        "decisions.agentLoop"
+        "decisions.agentLoop",
+        "project.name"
       ],
       "writes": [
         "decisions.testSuite"
@@ -271,7 +284,8 @@
       "requires": [
         "decisions.backendFramework",
         "decisions.vectorDb",
-        "decisions.testSuite"
+        "decisions.testSuite",
+        "project.name"
       ],
       "writes": [
         "decisions.productionSetup"

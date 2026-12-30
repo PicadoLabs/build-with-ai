@@ -10,7 +10,8 @@
       "goal": "Define the core utility of the app and which OS platforms it targets.",
       "requires": [
         "project.name",
-        "project.idea"
+        "project.idea",
+        "project.experienceLevel"
       ],
       "writes": [
         "decisions.platforms",
@@ -28,7 +29,8 @@
       "goal": "Map out the UI windows, system tray interactions, and core MVP features.",
       "requires": [
         "decisions.coreUtility",
-        "decisions.platforms"
+        "decisions.platforms",
+        "project.name"
       ],
       "writes": [
         "decisions.windowModel",
@@ -65,7 +67,8 @@
       "goal": "Design the IPC bridge between the Main process and Renderer process.",
       "requires": [
         "decisions.framework",
-        "decisions.windowModel"
+        "decisions.windowModel",
+        "project.name"
       ],
       "writes": [
         "decisions.ipcStrategy"
@@ -218,7 +221,8 @@
       "goal": "Configure electron-builder to generate installers for target platforms.",
       "requires": [
         "decisions.platforms",
-        "decisions.updates"
+        "decisions.updates",
+        "project.name"
       ],
       "writes": [
         "decisions.packaging"

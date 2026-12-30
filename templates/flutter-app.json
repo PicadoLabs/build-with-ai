@@ -10,7 +10,8 @@
       "goal": "Define the mobile app vision, target audience, and core value proposition.",
       "requires": [
         "project.name",
-        "project.idea"
+        "project.idea",
+        "project.experienceLevel"
       ],
       "writes": [
         "decisions.targetUsers",
@@ -27,7 +28,8 @@
       "title": "MVP Screen Map & User Flows",
       "goal": "Outline the minimum viable screen inventory and critical navigation paths.",
       "requires": [
-        "decisions.coreJobToBeDone"
+        "decisions.coreJobToBeDone",
+        "project.name"
       ],
       "writes": [
         "decisions.screenMap",
@@ -45,7 +47,8 @@
       "goal": "Choose state management (Riverpod / BLoC), architecture pattern, and package ecosystem.",
       "requires": [
         "project.experienceLevel",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.stateManagement",
@@ -57,7 +60,7 @@
       "targetFiles": [
         "pubspec.yaml"
       ],
-      "prompt": "Define the Flutter technical architecture for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. State Management: Recommend Riverpod 2.x, Flutter BLoC, or Provider based on app complexity: {{decisions.mvpFeatures}}.\n2. Architecture Pattern: Feature-first Clean Architecture (presentation, domain, data layers).\n3. Backend & Cloud: Firebase, Supabase, or Custom REST/GraphQL API.\n4. Recommended core dependencies: networking (Dio), routing (go_router), local storage, and dependency injection."
+      "prompt": "Define the Flutter technical architecture for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. Choose state management: Riverpod 2.x, Flutter BLoC, or Provider based on app complexity: {{decisions.mvpFeatures}}.\n2. Use feature-first Clean Architecture (presentation, domain, data layers).\n3. Backend & Cloud: Firebase, Supabase, or Custom REST/GraphQL API.\n4. Recommended core dependencies: networking (Dio), routing (go_router), local storage, and dependency injection."
     },
     {
       "id": "step-04-data-models",
@@ -66,7 +69,8 @@
       "goal": "Design domain entities, DTOs with JSON serialization, and local caching strategy.",
       "requires": [
         "decisions.backendStrategy",
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.dataModels",
@@ -86,7 +90,8 @@
       "goal": "Initialize Flutter project, configure pubspec.yaml, and establish strict linting rules.",
       "requires": [
         "decisions.stateManagement",
-        "decisions.architecturePattern"
+        "decisions.architecturePattern",
+        "project.name"
       ],
       "writes": [
         "decisions.projectScaffolding"
@@ -106,7 +111,8 @@
       "title": "Design System, Material 3 Theme & Tokens",
       "goal": "Implement Material 3 color schemes, dark/light themes, typography scales, and reusable UI tokens.",
       "requires": [
-        "decisions.projectScaffolding"
+        "decisions.projectScaffolding",
+        "project.name"
       ],
       "writes": [
         "decisions.designSystem"
@@ -125,7 +131,8 @@
       "title": "Declarative Routing & Navigation Graph",
       "goal": "Set up declarative routing using go_router with deep linking, tab shell routes, and auth redirects.",
       "requires": [
-        "decisions.screenMap"
+        "decisions.screenMap",
+        "project.name"
       ],
       "writes": [
         "decisions.routingSetup"
@@ -143,7 +150,8 @@
       "title": "Dio API Client, Interceptors & Error Handling",
       "goal": "Build a robust HTTP network client with authentication interceptors, retry policies, and error mappers.",
       "requires": [
-        "decisions.backendStrategy"
+        "decisions.backendStrategy",
+        "project.name"
       ],
       "writes": [
         "decisions.networkingLayer"
@@ -163,7 +171,8 @@
       "goal": "Implement user authentication, session persistence with FlutterSecureStorage, and multi-provider login.",
       "requires": [
         "decisions.networkingLayer",
-        "decisions.stateManagement"
+        "decisions.stateManagement",
+        "project.name"
       ],
       "writes": [
         "decisions.authModule"
@@ -184,7 +193,9 @@
       "requires": [
         "decisions.dataModels",
         "decisions.designSystem",
-        "decisions.routingSetup"
+        "decisions.routingSetup",
+        "project.name",
+        "decisions.screenMap"
       ],
       "writes": [
         "decisions.coreScreens"
@@ -205,7 +216,8 @@
       "requires": [
         "decisions.coreScreens",
         "decisions.stateManagement",
-        "decisions.networkingLayer"
+        "decisions.networkingLayer",
+        "project.name"
       ],
       "writes": [
         "decisions.stateWiring"
@@ -225,7 +237,8 @@
       "goal": "Implement offline-first repository caching with local database and background synchronization.",
       "requires": [
         "decisions.storageEngine",
-        "decisions.stateWiring"
+        "decisions.stateWiring",
+        "project.name"
       ],
       "writes": [
         "decisions.offlineImplementation"
@@ -243,7 +256,8 @@
       "title": "Push Notifications, Hardware APIs & Native Channels",
       "goal": "Integrate push notifications (FCM), native camera/photos, and platform-specific channels.",
       "requires": [
-        "decisions.mvpFeatures"
+        "decisions.mvpFeatures",
+        "project.name"
       ],
       "writes": [
         "decisions.nativeIntegration"
@@ -262,7 +276,8 @@
       "title": "Unit, Widget & Integration Testing Suite",
       "goal": "Write comprehensive unit tests for business logic, mock repositories, and widget test cases.",
       "requires": [
-        "decisions.stateWiring"
+        "decisions.stateWiring",
+        "project.name"
       ],
       "writes": [
         "decisions.testingSuite"
@@ -281,7 +296,8 @@
       "title": "60 FPS Performance Profiling & Asset Optimization",
       "goal": "Eliminate widget rebuild bottlenecks, optimize image caching, and reduce bundle sizes.",
       "requires": [
-        "decisions.coreScreens"
+        "decisions.coreScreens",
+        "project.name"
       ],
       "writes": [
         "decisions.performanceAudit"
@@ -300,7 +316,8 @@
       "goal": "Configure app signing, generate release AAB & IPA bundles, and automate CI/CD release deployment.",
       "requires": [
         "decisions.projectScaffolding",
-        "decisions.testingSuite"
+        "decisions.testingSuite",
+        "project.name"
       ],
       "writes": [
         "decisions.deploymentPipeline"

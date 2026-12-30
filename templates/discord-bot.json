@@ -10,7 +10,8 @@
       "goal": "Define what the bot does, who uses it, and the core set of commands it needs to support.",
       "requires": [
         "project.name",
-        "project.idea"
+        "project.idea",
+        "project.experienceLevel"
       ],
       "writes": [
         "decisions.botPurpose",
@@ -28,7 +29,8 @@
       "goal": "Select the runtime, Discord API library, and project structure for the bot.",
       "requires": [
         "project.experienceLevel",
-        "decisions.coreCommands"
+        "decisions.coreCommands",
+        "project.name"
       ],
       "writes": [
         "decisions.runtime",
@@ -47,7 +49,8 @@
       "title": "Discord Developer Portal & Application Configuration",
       "goal": "Register the bot application, generate credentials, and configure the invite/OAuth2 setup.",
       "requires": [
-        "decisions.discordLibrary"
+        "decisions.discordLibrary",
+        "project.name"
       ],
       "writes": [
         "decisions.botConfig"
@@ -67,7 +70,8 @@
       "goal": "Select the minimum required gateway intents and Discord permission flags for the bot's commands.",
       "requires": [
         "decisions.botConfig",
-        "decisions.coreCommands"
+        "decisions.coreCommands",
+        "project.name"
       ],
       "writes": [
         "decisions.intents",
@@ -87,7 +91,8 @@
       "goal": "Design the command registration pattern, subcommand structure, and interaction handling flow.",
       "requires": [
         "decisions.coreCommands",
-        "decisions.intents"
+        "decisions.intents",
+        "project.name"
       ],
       "writes": [
         "decisions.commandArchitecture"
@@ -105,7 +110,8 @@
       "title": "Command Handlers & Deployment Script",
       "goal": "Implement the command handler logic and the script that registers commands with Discord.",
       "requires": [
-        "decisions.commandArchitecture"
+        "decisions.commandArchitecture",
+        "project.name"
       ],
       "writes": [
         "decisions.commandHandlers"
@@ -124,7 +130,8 @@
       "title": "Persistence & Data Storage",
       "goal": "Choose a storage solution for any per-guild or per-user data the bot needs to remember.",
       "requires": [
-        "decisions.coreCommands"
+        "decisions.coreCommands",
+        "project.name"
       ],
       "writes": [
         "decisions.database",
@@ -144,7 +151,8 @@
       "title": "Event Handling & Bot Lifecycle",
       "goal": "Implement the client's core lifecycle events and structure the event-loading system.",
       "requires": [
-        "decisions.discordLibrary"
+        "decisions.discordLibrary",
+        "project.name"
       ],
       "writes": [
         "decisions.eventHandlers"
@@ -162,7 +170,8 @@
       "title": "Error Handling & Logging",
       "goal": "Add centralized error handling for command failures and structured logging for observability.",
       "requires": [
-        "decisions.commandHandlers"
+        "decisions.commandHandlers",
+        "project.name"
       ],
       "writes": [
         "decisions.errorHandling"
@@ -181,7 +190,8 @@
       "title": "Testing Strategy",
       "goal": "Define how command logic and utility functions will be tested without needing a live Discord connection.",
       "requires": [
-        "decisions.commandHandlers"
+        "decisions.commandHandlers",
+        "project.name"
       ],
       "writes": [
         "decisions.testSuite"
@@ -199,7 +209,8 @@
       "title": "Security & Rate Limiting",
       "goal": "Protect the bot from abuse, permission escalation, and command spam.",
       "requires": [
-        "decisions.permissions"
+        "decisions.permissions",
+        "project.name"
       ],
       "writes": [
         "decisions.securityConfig"
@@ -218,7 +229,8 @@
       "goal": "Deploy the bot to a always-on host and configure process management and environment variables.",
       "requires": [
         "decisions.runtime",
-        "decisions.database"
+        "decisions.database",
+        "project.name"
       ],
       "writes": [
         "decisions.hostingPlatform"
