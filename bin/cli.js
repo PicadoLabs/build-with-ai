@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const fs = require('fs');
+const path = require('path');
 const { fetchRegistry, filterTemplates } = require('../lib/registry');
 const { Command } = require('commander');
 const pc = require('picocolors');
@@ -13,6 +14,7 @@ const {
   saveHistory,
   getAllHistory,
   resetProject,
+  getStorageDir,
   saveSnapshot,
   loadSnapshot,
   deleteSnapshot,
@@ -46,7 +48,23 @@ const { detectSlopMarkers } = require('../lib/stepRunner');
 const logger = require('../lib/logger');
 
 const program = new Command();
-let activeDoneSnapshotStep = null;
+let activeDoneSnapshot = null;
+
+function rollbackActiveDoneSnapshot() {
+  if (!activeDoneSnapshot) return false;
+  const { step, storageDir } = activeDoneSnapshot;
+  activeDoneSnapshot = null;
+  if (getStorageDir() !== storageDir) {
+    logger.warn('Branch storage changed before the step finished; skipping rollback to preserve the current branch.');
+    return false;
+  }
+  const snapshot = loadSnapshot(step, process.cwd(), storageDir);
+  if (snapshot && snapshot.context) {
+    saveContext(snapshot.context, process.cwd(), storageDir);
+  }
+  deleteSnapshot(step, process.cwd(), storageDir);
+  return true;
+}
 
 function requireInitializedProject() {
   if (isInitialized()) return;
@@ -1046,8 +1064,10 @@ program
     // Snapshot state.json + context.json BEFORE this step's decisions are
     // recorded, so `npx build-with-ai undo` can restore the exact pre-step
     // state (#115). Removed again below if the user declines to advance.
-    saveSnapshot(currentStepNum);
-    activeDoneSnapshotStep = currentStepNum;
+    const snapshotPath = saveSnapshot(currentStepNum);
+    activeDoneSnapshot = snapshotPath
+      ? { step: currentStepNum, storageDir: path.dirname(path.dirname(snapshotPath)) }
+      : null;
 
     // Soft, non-blocking nudge: warn if the step's declared target files
     // have not been created in the workspace yet.
@@ -1078,8 +1098,7 @@ program
         }
       ]);
       if (!advanceAnyway) {
-        deleteSnapshot(currentStepNum);
-        activeDoneSnapshotStep = null;
+        rollbackActiveDoneSnapshot();
         console.log(
           pc.dim('Keeping the current step open. Create the missing files, then run `npx build-with-ai done` again.')
         );
@@ -1277,12 +1296,7 @@ program
         }
       ]);
       if (confirmDecision !== 'yes') {
-        const snapshot = loadSnapshot(currentStepNum);
-        if (snapshot && snapshot.context) {
-          saveContext(snapshot.context);
-        }
-        deleteSnapshot(currentStepNum);
-        activeDoneSnapshotStep = null;
+        rollbackActiveDoneSnapshot();
         console.log(
           pc.dim(
             confirmDecision === 'later'
@@ -1300,7 +1314,7 @@ program
     }
     state.currentStep = currentStepNum + 1;
     saveState(state);
-    activeDoneSnapshotStep = null;
+    activeDoneSnapshot = null;
 
     console.log();
     logger.success(pc.bold(`Step ${currentStepNum} completed! Advanced to Step ${state.currentStep}/${totalSteps}.`));
@@ -1761,13 +1775,8 @@ program.action(async () => {
 
 program.parseAsync(process.argv).catch((error) => {
   if (error && error.code === 'PROMPT_INPUT_ENDED') {
-    if (activeDoneSnapshotStep !== null) {
-      const snapshot = loadSnapshot(activeDoneSnapshotStep);
-      if (snapshot && snapshot.context) {
-        saveContext(snapshot.context);
-      }
-      deleteSnapshot(activeDoneSnapshotStep);
-      activeDoneSnapshotStep = null;
+    if (activeDoneSnapshot !== null) {
+      rollbackActiveDoneSnapshot();
       console.log(
         pc.dim('Keeping the current step open. Run `npx build-with-ai done` again after the input is available.')
       );
