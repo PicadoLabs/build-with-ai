@@ -8,10 +8,16 @@
       "phase": "Discovery",
       "title": "App Concept & Market Positioning",
       "goal": "Clarify the app category, target users, and core job-to-be-done to validate the mobile use case.",
-      "requires": ["project.name", "project.idea"],
-      "writes": ["decisions.targetUsers", "decisions.coreJobToBeDone"],
+      "requires": [
+        "project.name",
+        "project.idea"
+      ],
+      "writes": [
+        "decisions.targetUsers",
+        "decisions.coreJobToBeDone"
+      ],
       "expectedOutput": "User persona, job-to-be-done statement, top 3 competing apps, and key differentiators.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building a mobile app called \"{{project.name}}\".\nThe concept is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\n1. Define the primary user persona (age, mobile usage pattern, key pain point).\n2. Write the core job-to-be-done statement: 'When [situation], I want to [motivation], so I can [outcome]'.\n3. List the top 3 existing apps in this space and explain our key differentiation.\n4. Decide: iOS first, Android first, or both simultaneously — justify based on target audience."
     },
@@ -20,10 +26,15 @@
       "phase": "Requirements",
       "title": "MVP Screen Map & Feature Scope",
       "goal": "Map out the minimum viable screen set and user flows to validate the core value proposition.",
-      "requires": ["decisions.coreJobToBeDone"],
-      "writes": ["decisions.screenMap", "decisions.mvpFeatures"],
+      "requires": [
+        "decisions.coreJobToBeDone"
+      ],
+      "writes": [
+        "decisions.screenMap",
+        "decisions.mvpFeatures"
+      ],
       "expectedOutput": "Screen inventory (5-8 screens), core user flow diagram, and V1 non-goals.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "For \"{{project.name}}\" with job-to-be-done: {{decisions.coreJobToBeDone}}\n\n1. List the 5-8 core screens needed for MVP (e.g. Onboarding, Home, Detail, Create/Edit, Profile, Settings).\n2. Map the primary user flow from app open → first meaningful action → task completed.\n3. Identify any screens requiring camera, GPS, push notifications, or biometric auth.\n4. List 5 explicit V1 non-goals (features to defer to V2)."
     },
@@ -32,11 +43,23 @@
       "phase": "Tech Stack",
       "title": "Expo & React Native Stack Selection",
       "goal": "Select the Expo SDK version, navigation library, state management, styling approach, and backend strategy.",
-      "requires": ["project.experienceLevel", "decisions.mvpFeatures"],
-      "writes": ["decisions.expoSdk", "decisions.navigationLib", "decisions.stateManagement", "decisions.stylingApproach", "decisions.backendStrategy"],
+      "requires": [
+        "project.experienceLevel",
+        "decisions.mvpFeatures"
+      ],
+      "writes": [
+        "decisions.expoSdk",
+        "decisions.navigationLib",
+        "decisions.stateManagement",
+        "decisions.stylingApproach",
+        "decisions.backendStrategy"
+      ],
       "expectedOutput": "Full stack: Expo SDK 51+, Expo Router v3, NativeWind/Tamagui, Zustand/Jotai, Supabase/Firebase.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["package.json", "app.json"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "package.json",
+        "app.json"
+      ],
       "prompt": "Select the technical stack for \"{{project.name}}\" targeting a {{project.experienceLevel}} developer:\n1. Expo SDK version and managed vs bare workflow decision.\n2. Navigation: Expo Router v3 (file-based, recommended) or React Navigation v7.\n3. State management: Zustand (simple), Jotai (atomic), or TanStack Query (server state).\n4. Styling: NativeWind (Tailwind-like) or Tamagui (performance-focused).\n5. Backend: Supabase (Postgres + Auth + Storage + Realtime) or Firebase.\n6. Additional libraries: image picker, camera, notifications, maps (if needed for features: {{decisions.mvpFeatures}})."
     },
     {
@@ -44,11 +67,19 @@
       "phase": "Database",
       "title": "Database Schema & Offline Strategy",
       "goal": "Design the backend data schema and decide on offline-first vs online-only data strategy.",
-      "requires": ["decisions.backendStrategy", "decisions.mvpFeatures"],
-      "writes": ["decisions.dataModels", "decisions.offlineStrategy"],
+      "requires": [
+        "decisions.backendStrategy",
+        "decisions.mvpFeatures"
+      ],
+      "writes": [
+        "decisions.dataModels",
+        "decisions.offlineStrategy"
+      ],
       "expectedOutput": "Database schema, offline-first architecture decision, and local SQLite or MMKV caching plan.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
-      "targetFiles": ["supabase/migrations/"],
+      "recommendedAI": "@reasoning",
+      "targetFiles": [
+        "supabase/migrations/"
+      ],
       "prompt": "Design the data layer for \"{{project.name}}\" using {{decisions.backendStrategy}}:\n1. Database schema for all entities required by: {{decisions.mvpFeatures}}.\n2. Offline strategy decision: online-only (simple), optimistic updates (fast UX), or offline-first with sync.\n3. If offline: recommend WatermelonDB or MMKV for local caching and explain sync conflict resolution.\n4. Auth schema: user profile table, preferences, and any social graph relationships.\n5. Provide seed data for 3 test users."
     },
     {
@@ -56,11 +87,22 @@
       "phase": "Setup",
       "title": "Expo Project Scaffolding & Configuration",
       "goal": "Initialize the Expo project, configure app.json, install core dependencies, and set up environment variables.",
-      "requires": ["decisions.expoSdk", "decisions.navigationLib", "decisions.stylingApproach"],
-      "writes": ["decisions.projectSetup"],
+      "requires": [
+        "decisions.expoSdk",
+        "decisions.navigationLib",
+        "decisions.stylingApproach"
+      ],
+      "writes": [
+        "decisions.projectSetup"
+      ],
       "expectedOutput": "Terminal commands, app.json configuration, initial folder structure, and .env.example.",
-      "recommendedAI": "GPT-4o",
-      "targetFiles": ["app.json", "package.json", ".env.example", "tsconfig.json"],
+      "recommendedAI": "@fast",
+      "targetFiles": [
+        "app.json",
+        "package.json",
+        ".env.example",
+        "tsconfig.json"
+      ],
       "prompt": "Scaffold \"{{project.name}}\" with Expo {{decisions.expoSdk}}, {{decisions.navigationLib}}, and {{decisions.stylingApproach}}:\n1. Exact CLI command to create the project with TypeScript template.\n2. `app.json` configuration (name, bundle ID for iOS/Android, splash screen, icons, scheme for deep links).\n3. Install commands for: navigation, styling, state management, backend client, and dev tools.\n4. `.env.example` with all required environment variables.\n5. Recommended folder structure: `app/`, `components/`, `hooks/`, `stores/`, `lib/`, `assets/`."
     },
     {
@@ -68,11 +110,21 @@
       "phase": "Navigation",
       "title": "Navigation Structure & Screen Layout",
       "goal": "Build the full navigation tree using Expo Router with tab bars, stacks, and modal patterns.",
-      "requires": ["decisions.screenMap", "decisions.navigationLib"],
-      "writes": ["decisions.navigationStructure"],
+      "requires": [
+        "decisions.screenMap",
+        "decisions.navigationLib"
+      ],
+      "writes": [
+        "decisions.navigationStructure"
+      ],
       "expectedOutput": "Complete Expo Router file structure, tab navigation, stack navigation, and modal screens.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["app/_layout.tsx", "app/(tabs)/", "app/(auth)/", "app/(modals)/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "app/_layout.tsx",
+        "app/(tabs)/",
+        "app/(auth)/",
+        "app/(modals)/"
+      ],
       "prompt": "Build the navigation structure for \"{{project.name}}\" using {{decisions.navigationLib}} with screens: {{decisions.screenMap}}:\n1. Root layout `app/_layout.tsx` with auth check (redirect to /login if not authenticated).\n2. Tab navigator `app/(tabs)/` with icons for each main section.\n3. Auth stack `app/(auth)/` with login, signup, and forgot-password screens.\n4. Stack screens within each tab for detail views.\n5. Modal screens `app/(modals)/` for create/edit flows.\n6. Deep link configuration for push notification routing."
     },
     {
@@ -80,11 +132,21 @@
       "phase": "Authentication",
       "title": "Auth Screens & Session Management",
       "goal": "Implement login, signup, and session persistence with the chosen backend auth provider.",
-      "requires": ["decisions.backendStrategy", "decisions.navigationStructure"],
-      "writes": ["decisions.authImplementation"],
+      "requires": [
+        "decisions.backendStrategy",
+        "decisions.navigationStructure"
+      ],
+      "writes": [
+        "decisions.authImplementation"
+      ],
       "expectedOutput": "Login/signup screens, social OAuth, session persistence via SecureStore, and auth state hook.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["app/(auth)/login.tsx", "app/(auth)/signup.tsx", "hooks/useAuth.ts", "lib/supabase.ts"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "app/(auth)/login.tsx",
+        "app/(auth)/signup.tsx",
+        "hooks/useAuth.ts",
+        "lib/supabase.ts"
+      ],
       "prompt": "Implement auth for \"{{project.name}}\" using {{decisions.backendStrategy}}:\n1. `lib/supabase.ts` — Supabase client with AsyncStorage or SecureStore session persistence.\n2. Login screen: email/password + Apple Sign-In + Google Sign-In buttons.\n3. Signup screen: email, password, display name.\n4. `hooks/useAuth.ts` — Custom hook exposing user, session, signIn, signUp, signOut, loading state.\n5. `useEffect` session listener to handle auth state changes and navigate accordingly.\n6. Biometric authentication option for returning users using `expo-local-authentication`."
     },
     {
@@ -92,11 +154,21 @@
       "phase": "Frontend",
       "title": "Core Feature Screens & Components",
       "goal": "Build the primary feature screens with data fetching, lists, forms, and real-time updates.",
-      "requires": ["decisions.dataModels", "decisions.stylingApproach", "decisions.authImplementation"],
-      "writes": ["decisions.coreComponents"],
+      "requires": [
+        "decisions.dataModels",
+        "decisions.stylingApproach",
+        "decisions.authImplementation"
+      ],
+      "writes": [
+        "decisions.coreComponents"
+      ],
       "expectedOutput": "Home screen, list components with FlatList, detail screens, create/edit forms, and loading skeletons.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
-      "targetFiles": ["app/(tabs)/index.tsx", "components/", "hooks/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "app/(tabs)/index.tsx",
+        "components/",
+        "hooks/"
+      ],
       "prompt": "Build the core feature screens for \"{{project.name}}\" using {{decisions.stylingApproach}}:\n1. Home/feed screen with FlatList, pull-to-refresh, and infinite scroll pagination.\n2. Detail screen with header image, content, and action buttons.\n3. Create/Edit modal with form fields, validation, and image picker integration.\n4. Loading skeleton screens using a shimmer animation.\n5. Empty state components with illustrations and CTA.\n6. Error boundary with retry button for failed API calls.\n7. Implement all screens with the data models: {{decisions.dataModels}}"
     },
     {
@@ -104,11 +176,18 @@
       "phase": "Notifications",
       "title": "Push Notifications with Expo Notifications",
       "goal": "Configure push notifications, request permissions, and handle foreground/background notification routing.",
-      "requires": ["decisions.projectSetup"],
-      "writes": ["decisions.pushNotifications"],
+      "requires": [
+        "decisions.projectSetup"
+      ],
+      "writes": [
+        "decisions.pushNotifications"
+      ],
       "expectedOutput": "Expo push token registration, notification handler, and deep link routing from notification tap.",
-      "recommendedAI": "GPT-4o",
-      "targetFiles": ["lib/notifications.ts", "hooks/useNotifications.ts"],
+      "recommendedAI": "@fast",
+      "targetFiles": [
+        "lib/notifications.ts",
+        "hooks/useNotifications.ts"
+      ],
       "prompt": "Set up push notifications for \"{{project.name}}\" using expo-notifications:\n1. Request notification permissions on app launch (with graceful fallback if denied).\n2. Register for Expo Push Token and save it to the user profile in the database.\n3. Notification handler for foreground notifications (show in-app banner vs default OS notification).\n4. Background notification handler routing the user to the correct screen when tapping a notification.\n5. Server-side function to send push notifications via Expo Push API.\n6. Local notification scheduling example (e.g. reminders, streaks)."
     },
     {
@@ -116,11 +195,19 @@
       "phase": "Data Sync",
       "title": "Offline Support & Data Synchronization",
       "goal": "Implement optimistic UI updates and background sync to handle intermittent connectivity.",
-      "requires": ["decisions.offlineStrategy", "decisions.dataModels"],
-      "writes": ["decisions.syncImplementation"],
+      "requires": [
+        "decisions.offlineStrategy",
+        "decisions.dataModels"
+      ],
+      "writes": [
+        "decisions.syncImplementation"
+      ],
       "expectedOutput": "Optimistic update pattern with TanStack Query, network state detection, and sync conflict handling.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["hooks/useNetworkState.ts", "lib/queryClient.ts"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "hooks/useNetworkState.ts",
+        "lib/queryClient.ts"
+      ],
       "prompt": "Implement offline support for \"{{project.name}}\" with strategy: {{decisions.offlineStrategy}}:\n1. `hooks/useNetworkState.ts` — Detect online/offline state using `@react-native-community/netinfo`.\n2. TanStack Query configuration with `gcTime`, `staleTime`, and `persistQueryClient` for offline cache.\n3. Optimistic update pattern for mutations (create, update, delete) with rollback on error.\n4. Sync queue: store failed mutations locally and retry when connectivity is restored.\n5. Offline banner UI showing connection status and pending sync count."
     },
     {
@@ -128,11 +215,18 @@
       "phase": "Performance",
       "title": "Performance Optimization & App Size Reduction",
       "goal": "Profile and optimize render performance, list virtualization, image loading, and bundle size.",
-      "requires": ["decisions.coreComponents"],
-      "writes": ["decisions.performanceOptimizations"],
+      "requires": [
+        "decisions.coreComponents"
+      ],
+      "writes": [
+        "decisions.performanceOptimizations"
+      ],
       "expectedOutput": "FlashList migration, image caching config, memo/callback optimizations, and bundle analysis.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["components/", "app.json"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "components/",
+        "app.json"
+      ],
       "prompt": "Optimize performance for \"{{project.name}}\":\n1. Migrate FlatList to FlashList (Shopify) for 10x faster list rendering.\n2. Set up expo-image for optimized image loading with caching, blurhash placeholders, and priority loading.\n3. Wrap expensive components in React.memo and use useCallback for stable function references.\n4. Lazy load tab screens using `React.lazy` and `Suspense` to reduce initial bundle size.\n5. Use React DevTools Profiler to identify and fix unnecessary re-renders.\n6. Run `expo export --platform all` and analyze the bundle to find large dependencies to replace."
     },
     {
@@ -140,11 +234,18 @@
       "phase": "Testing",
       "title": "Testing: Unit, Component & E2E with Maestro",
       "goal": "Write unit tests for business logic, component tests with React Native Testing Library, and E2E flows with Maestro.",
-      "requires": ["decisions.coreComponents"],
-      "writes": ["decisions.testStrategy"],
+      "requires": [
+        "decisions.coreComponents"
+      ],
+      "writes": [
+        "decisions.testStrategy"
+      ],
       "expectedOutput": "Jest unit tests, RNTL component tests, and Maestro E2E flow YAML files.",
-      "recommendedAI": "Claude 3.5 Sonnet",
-      "targetFiles": ["__tests__/", ".maestro/"],
+      "recommendedAI": "@standard",
+      "targetFiles": [
+        "__tests__/",
+        ".maestro/"
+      ],
       "prompt": "Write tests for \"{{project.name}}\":\n1. Jest unit tests for `hooks/useAuth.ts` and any data transformation utilities.\n2. React Native Testing Library tests for:\n   a. Login form — validation, submit, error display.\n   b. Home screen — renders list items, pull-to-refresh, empty state.\n3. Maestro E2E YAML flows:\n   a. Full onboarding: launch → signup → see home screen.\n   b. Core action: navigate to create screen → fill form → submit → see new item in list.\n4. Jest configuration with jest-expo preset and module mocks for native modules."
     },
     {
@@ -152,11 +253,18 @@
       "phase": "Build",
       "title": "EAS Build Configuration & Internal Testing",
       "goal": "Configure EAS Build for development, preview, and production build profiles.",
-      "requires": ["decisions.projectSetup"],
-      "writes": ["decisions.easBuildConfig"],
+      "requires": [
+        "decisions.projectSetup"
+      ],
+      "writes": [
+        "decisions.easBuildConfig"
+      ],
       "expectedOutput": "eas.json build profiles, app signing setup, and OTA update configuration.",
-      "recommendedAI": "GPT-4o",
-      "targetFiles": ["eas.json", "app.json"],
+      "recommendedAI": "@fast",
+      "targetFiles": [
+        "eas.json",
+        "app.json"
+      ],
       "prompt": "Configure EAS Build for \"{{project.name}}\":\n1. `eas.json` with 3 profiles: development (simulator/device dev client), preview (internal distribution), production (app store).\n2. iOS signing: automatic managed credentials via EAS (provisioning profile + certificate).\n3. Android signing: keystore generation and upload to EAS.\n4. Environment variables configuration in EAS secrets vs `eas.json` `env` blocks.\n5. EAS Update (OTA) configuration for pushing JS updates to production without App Store review.\n6. GitHub Actions workflow to trigger EAS builds on push to main."
     },
     {
@@ -164,10 +272,14 @@
       "phase": "Deployment",
       "title": "App Store & Google Play Submission",
       "goal": "Prepare store listings, screenshots, metadata, and submit builds to App Store Connect and Google Play Console.",
-      "requires": ["decisions.easBuildConfig"],
-      "writes": ["decisions.storeListings"],
+      "requires": [
+        "decisions.easBuildConfig"
+      ],
+      "writes": [
+        "decisions.storeListings"
+      ],
       "expectedOutput": "Store listing copy, screenshot specifications, privacy policy URL, and submission checklist.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [],
       "prompt": "Prepare \"{{project.name}}\" for App Store and Google Play submission:\n1. App Store Connect: app name, subtitle, description (170 chars), keywords, support URL, privacy policy URL.\n2. Google Play: title, short description (80 chars), full description, content rating questionnaire answers.\n3. Screenshot specifications: iOS (6.7\", 6.5\", 5.5\" sizes), Android (phone + 7\" tablet).\n4. App Review preparation: test account credentials for reviewers, notes explaining any special functionality.\n5. ASO (App Store Optimization) tips: keyword research, competitive category placement.\n6. Submission checklist: privacy policy, IDFA/ATT disclosure, export compliance."
     },
@@ -176,13 +288,19 @@
       "phase": "Monitoring",
       "title": "Crash Reporting, Analytics & Post-Launch Monitoring",
       "goal": "Set up Sentry for crash reporting, Expo Analytics for usage metrics, and alerting for critical errors.",
-      "requires": ["decisions.storeListings"],
-      "writes": ["decisions.monitoringSetup"],
+      "requires": [
+        "decisions.storeListings"
+      ],
+      "writes": [
+        "decisions.monitoringSetup"
+      ],
       "expectedOutput": "Sentry initialization, custom error boundary, analytics events, and crash alert configuration.",
-      "recommendedAI": "GPT-4o",
-      "targetFiles": ["lib/sentry.ts", "app/_layout.tsx"],
+      "recommendedAI": "@fast",
+      "targetFiles": [
+        "lib/sentry.ts",
+        "app/_layout.tsx"
+      ],
       "prompt": "Set up monitoring for \"{{project.name}}\" post-launch:\n1. `@sentry/react-native` setup: DSN configuration, automatic breadcrumbs, and native crash capture.\n2. Custom ErrorBoundary component that logs to Sentry and shows a user-friendly crash screen with a restart button.\n3. Track key analytics events: `app_opened`, `user_signed_up`, `core_action_completed`, `notification_tapped`, `crash_encountered`.\n4. Sentry Performance tracing for critical user flows (launch time, screen load times).\n5. Configure Sentry alerts: notify Slack/email when crash-free sessions drop below 99.5%."
     }
   ]
 }
-

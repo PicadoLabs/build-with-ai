@@ -20,7 +20,7 @@
         "decisions.coreValueProp"
       ],
       "expectedOutput": "Clear customer persona, 2-sentence value proposition, and 3 measurable success metrics.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "I am building a SaaS product called \"{{project.name}}\".\nThe core idea is: {{project.idea}}.\nMy experience level is {{project.experienceLevel}}.\n\nAct as a SaaS product strategist:\n1. Define the primary customer persona (role, company size, key pain point).\n2. Write a crisp 2-sentence value proposition (Who it's for, what problem it solves, what outcome it creates).\n3. List 3 measurable metrics that define success at 90-day post-launch (MRR, churn rate, NPS, etc.).\n4. Identify the top 3 competing solutions and our key differentiation from each."
     },
@@ -38,7 +38,7 @@
         "decisions.pricingTiers"
       ],
       "expectedOutput": "3-5 must-have user stories, pricing tier breakdown (Free/Pro/Business), and explicit V1 non-goals.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [],
       "prompt": "Based on our SaaS value proposition for \"{{project.name}}\":\n\"{{decisions.coreValueProp}}\"\n\n1. List exactly 3-5 non-negotiable MVP features in user story format ('As a [persona], I want to [action] so that [outcome]').\n2. Define a 3-tier pricing structure (Free trial, Pro monthly, Business annual) with feature gate decisions.\n3. List 5 features explicitly deferred to V2 (non-goals).\n4. Define the single aha-moment — the point where a trial user becomes a paying subscriber."
     },
@@ -59,7 +59,7 @@
         "decisions.authProvider"
       ],
       "expectedOutput": "Selected stack: Next.js 14 App Router, Tailwind CSS, Shadcn/UI, Supabase, Stripe, Resend, Vercel.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "package.json"
       ],
@@ -80,7 +80,7 @@
         "decisions.dataModels"
       ],
       "expectedOutput": "SQL schema with RLS policies, user profiles table, subscription tracking, and seed data.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "supabase/migrations/001_initial.sql"
       ],
@@ -100,7 +100,7 @@
         "decisions.apiEndpoints"
       ],
       "expectedOutput": "API routes table, Server Actions for mutations, and Supabase client helper patterns.",
-      "recommendedAI": "GPT-4o / Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/api/",
         "app/actions/"
@@ -121,7 +121,7 @@
         "decisions.authImplementation"
       ],
       "expectedOutput": "Auth pages (login, signup, callback), session middleware, and protected route wrapper.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/auth/",
         "app/login/page.tsx",
@@ -144,7 +144,7 @@
         "decisions.stripeIntegration"
       ],
       "expectedOutput": "Stripe Checkout session creation, webhook handler, customer portal, and plan enforcement helpers.",
-      "recommendedAI": "Claude 3.5 Sonnet / GPT-4o",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/api/stripe/checkout/route.ts",
         "app/api/stripe/webhook/route.ts",
@@ -166,7 +166,7 @@
         "decisions.emailSetup"
       ],
       "expectedOutput": "React Email templates for welcome, subscription confirmed, and trial expiring emails with Resend send functions.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "emails/",
         "lib/email.ts",
@@ -189,7 +189,7 @@
         "decisions.uiComponents"
       ],
       "expectedOutput": "App layout with sidebar, responsive dashboard shell, and core feature page components.",
-      "recommendedAI": "Claude 3.5 Sonnet / v0.dev",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/(dashboard)/layout.tsx",
         "app/(dashboard)/dashboard/page.tsx",
@@ -212,7 +212,7 @@
         "decisions.settingsUi"
       ],
       "expectedOutput": "Settings page with profile editor, billing section showing plan details and upgrade/manage buttons.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "app/(dashboard)/settings/page.tsx",
         "app/(dashboard)/billing/page.tsx",
@@ -233,7 +233,7 @@
         "decisions.analyticsSetup"
       ],
       "expectedOutput": "Analytics provider setup, pageview tracking, custom conversion event instrumentation.",
-      "recommendedAI": "GPT-4o",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "lib/analytics.ts",
         "app/providers.tsx"
@@ -254,7 +254,7 @@
         "decisions.testSuite"
       ],
       "expectedOutput": "Vitest unit tests, Playwright E2E tests for auth and checkout, and CI/CD pipeline config.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "tests/",
         "playwright.config.ts",
@@ -276,7 +276,7 @@
         "decisions.securityReview"
       ],
       "expectedOutput": "Security checklist: RLS verification, rate limiting, secret rotation plan, and GDPR data handling.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@reasoning",
       "targetFiles": [
         "middleware.ts",
         "app/api/"
@@ -298,7 +298,7 @@
         "decisions.productionUrl"
       ],
       "expectedOutput": "Step-by-step deployment guide, environment variable checklist, and post-launch monitoring setup.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@standard",
       "targetFiles": [
         "vercel.json",
         ".env.production"
@@ -318,7 +318,7 @@
         "decisions.documentation"
       ],
       "expectedOutput": "Architecture diagram, runbook for common ops tasks, and a 30-point launch checklist.",
-      "recommendedAI": "Claude 3.5 Sonnet",
+      "recommendedAI": "@fast",
       "targetFiles": [
         "docs/ARCHITECTURE.md",
         "docs/RUNBOOK.md",
