@@ -3959,6 +3959,54 @@ async function runTests() {
   }
   console.log('  ✔ Context window overrides resolve with flag > env > .env precedence and reject bad values.');
 
+  // Max output tokens override precedence (#329): option > env > .buildwithai/.env
+  const savedMaxTokensEnv = process.env.ANTHROPIC_MAX_TOKENS;
+  delete process.env.ANTHROPIC_MAX_TOKENS;
+  const maxTokensDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-max-tokens-'));
+  try {
+    assert.strictEqual(resolveProviderConfig({ provider: 'anthropic', cwd: maxTokensDir }).maxTokens, null);
+
+    fs.mkdirSync(path.join(maxTokensDir, '.buildwithai'), { recursive: true });
+    fs.writeFileSync(path.join(maxTokensDir, '.buildwithai', '.env'), 'ANTHROPIC_MAX_TOKENS=8192\n');
+    assert.strictEqual(resolveProviderConfig({ provider: 'anthropic', cwd: maxTokensDir }).maxTokens, 8192);
+
+    process.env.ANTHROPIC_MAX_TOKENS = '24576';
+    assert.strictEqual(
+      resolveProviderConfig({ provider: 'anthropic', cwd: maxTokensDir }).maxTokens,
+      24576,
+      'Env var must beat .env'
+    );
+    assert.strictEqual(
+      resolveProviderConfig({ provider: 'anthropic', cwd: maxTokensDir, maxTokens: '32768' }).maxTokens,
+      32768,
+      'Explicit maxTokens option must beat env var'
+    );
+    assert.strictEqual(
+      resolveProviderConfig({ provider: 'openai', cwd: maxTokensDir }).maxTokens,
+      null,
+      'maxTokens overrides are scoped to their provider prefix'
+    );
+
+    for (const bad of ['0', '-5', '8k', '1.5', 'abc']) {
+      assert.throws(
+        () => resolveProviderConfig({ provider: 'anthropic', cwd: maxTokensDir, maxTokens: bad }),
+        (err) => err.code === 'INVALID_MAX_TOKENS' && /Invalid max tokens .* from maxTokens/.test(err.message),
+        `Rejects maxTokens ${bad}`
+      );
+    }
+    process.env.ANTHROPIC_MAX_TOKENS = 'lots';
+    assert.throws(
+      () => resolveProviderConfig({ provider: 'anthropic', cwd: maxTokensDir }),
+      (err) => err.code === 'INVALID_MAX_TOKENS' && /from ANTHROPIC_MAX_TOKENS/.test(err.message),
+      'Invalid env values name ANTHROPIC_MAX_TOKENS'
+    );
+  } finally {
+    if (savedMaxTokensEnv === undefined) delete process.env.ANTHROPIC_MAX_TOKENS;
+    else process.env.ANTHROPIC_MAX_TOKENS = savedMaxTokensEnv;
+    fs.rmSync(maxTokensDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  }
+  console.log('  ✔ Max tokens overrides resolve with option > env > .env precedence and reject bad values.');
+
   // chatCompletion: mocked network for every protocol (no real calls)
   const calls = [];
   const mockFetch =
@@ -4017,7 +4065,7 @@ async function runTests() {
   const anthropicText = await chatCompletion(
     { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
     messages,
-    { fetchImpl: mockFetch({ content: [{ type: 'text', text: 'claude says hi' }] }) }
+    { fetchImpl: mockFetch({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'claude says hi' }] }) }
   );
   assert.strictEqual(anthropicText, 'claude says hi');
   assert.ok(calls[0].url.endsWith('/messages'), 'Anthropic path');
@@ -4026,6 +4074,178 @@ async function runTests() {
   const anthropicBody = JSON.parse(calls[0].init.body);
   assert.strictEqual(anthropicBody.system, 'Be terse.', 'System prompt must be extracted');
   assert.strictEqual(anthropicBody.messages.length, 1, 'Only non-system messages are sent');
+  assert.strictEqual(anthropicBody.max_tokens, 16384, 'Anthropic default max_tokens must leave room for thinking');
+
+  // Anthropic max_tokens override and stop_reason truncation detection (#329)
+  calls.length = 0;
+  await chatCompletion(
+    {
+      kind: 'anthropic',
+      baseUrl: 'https://api.anthropic.com/v1',
+      model: 'claude-sonnet-5-5',
+      apiKey: 'ak',
+      maxTokens: 32768
+    },
+    messages,
+    { fetchImpl: mockFetch({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }) }
+  );
+  assert.strictEqual(JSON.parse(calls[0].init.body).max_tokens, 32768, 'Custom maxTokens must be forwarded');
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      { fetchImpl: mockFetch({ stop_reason: 'max_tokens', content: [{ type: 'thinking', thinking: 'cut off' }] }) }
+    ),
+    /truncated at max_tokens/,
+    'stop_reason: max_tokens with no text must report truncation instead of missing text'
+  );
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      { fetchImpl: mockFetch({ stop_reason: 'max_tokens', content: [{ type: 'text', text: 'partial reply' }] }) }
+    ),
+    /truncated at max_tokens/,
+    'stop_reason: max_tokens with partial text must reject the truncated reply'
+  );
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      {
+        fetchImpl: mockFetch({
+          stop_reason: 'model_context_window_exceeded',
+          content: [{ type: 'text', text: 'partial reply' }]
+        })
+      }
+    ),
+    /exceeded the model context window/,
+    'stop_reason: model_context_window_exceeded must reject the truncated reply'
+  );
+
+  await assert.rejects(
+    chatCompletion(
+      { kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', apiKey: 'ak' },
+      messages,
+      { maxTokens: 0, fetchImpl: mockFetch({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }) }
+    ),
+    /Invalid maxTokens/,
+    'Invalid explicit maxTokens must throw instead of silently falling back'
+  );
+
+  // End-to-end next --run with mocked Anthropic endpoint: truncated reply must not advance state (#329)
+  const anthropicRunDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-anthropic-trunc-'));
+  let mockStopReason = 'max_tokens';
+  let mockContent = [{ type: 'text', text: '```src/partial.js\nconsole.log(1);' }];
+  const anthropicServer = http.createServer((req, res) => {
+    req.on('data', () => {});
+    req.on('end', () => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ stop_reason: mockStopReason, content: mockContent }));
+    });
+  });
+  await new Promise((resolve) => anthropicServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = anthropicServer.address();
+    const tpl = {
+      id: 'anthropic-trunc-test',
+      title: 'Anthropic Truncation Test',
+      steps: [
+        { id: 'step-1', title: 'Step 1', prompt: 'Create app', writes: ['decisions.runtime'] },
+        { id: 'step-2', title: 'Step 2', prompt: 'Use {{decisions.runtime}}', writes: [] }
+      ]
+    };
+    initState(
+      {
+        projectName: 'TruncTest',
+        templateId: tpl.id,
+        templateTitle: tpl.title,
+        experienceLevel: 'Beginner',
+        projectIdea: 'Test',
+        totalSteps: tpl.steps.length,
+        customTemplate: tpl
+      },
+      anthropicRunDir
+    );
+
+    const runCliAsync = (args) =>
+      new Promise((resolve, reject) => {
+        const child = require('child_process').spawn(process.execPath, [cliPath, ...args], {
+          cwd: anthropicRunDir,
+          env: { ...process.env, BUILD_WITH_AI_BRANCH_SCOPED: '0' },
+          stdio: ['ignore', 'pipe', 'pipe']
+        });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (d) => {
+          stdout += d.toString();
+        });
+        child.stderr.on('data', (d) => {
+          stderr += d.toString();
+        });
+        child.on('error', reject);
+        child.on('close', (status) => resolve({ status, stdout, stderr }));
+      });
+
+    const stateBefore = loadState(anthropicRunDir);
+    const contextBefore = loadContext(anthropicRunDir);
+    const historyBefore = getAllHistory(anthropicRunDir);
+    const snapshotsBefore = listSnapshots(anthropicRunDir);
+
+    const truncatedRun = await runCliAsync([
+      'next',
+      '--run',
+      '--provider',
+      'anthropic',
+      '--api-key',
+      'test-key',
+      '--base-url',
+      `http://127.0.0.1:${port}/v1`
+    ]);
+    assert.strictEqual(truncatedRun.status, 1, 'Truncated Anthropic response must fail next --run');
+    assert.match(truncatedRun.stderr, /truncated at max_tokens/);
+    assert.doesNotMatch(
+      truncatedRun.stdout + truncatedRun.stderr,
+      /Step 1 complete|Advanced to step|Saved response/i,
+      'Truncated response must not emit success messages'
+    );
+    assert.deepStrictEqual(loadState(anthropicRunDir), stateBefore, 'Truncated response must not mutate state');
+    assert.deepStrictEqual(loadContext(anthropicRunDir), contextBefore, 'Truncated response must not mutate decisions');
+    assert.deepStrictEqual(getAllHistory(anthropicRunDir), historyBefore, 'Truncated response must not write history');
+    assert.deepStrictEqual(
+      listSnapshots(anthropicRunDir),
+      snapshotsBefore,
+      'Truncated response must not create snapshots'
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(anthropicRunDir, 'src', 'partial.js')),
+      false,
+      'Truncated response must not write files'
+    );
+
+    mockStopReason = 'end_turn';
+    mockContent = [{ type: 'text', text: '```decisions\n{"decisions.runtime":"Node.js"}\n```' }];
+    const okRun = await runCliAsync([
+      'next',
+      '--run',
+      '--provider',
+      'anthropic',
+      '--api-key',
+      'test-key',
+      '--base-url',
+      `http://127.0.0.1:${port}/v1`
+    ]);
+    assert.strictEqual(okRun.status, 0, `Normal end_turn response must succeed: ${okRun.stderr}`);
+    const stateAfterOk = loadState(anthropicRunDir);
+    assert.strictEqual(stateAfterOk.currentStep, 2, 'Normal end_turn response must advance currentStep');
+    assert.deepStrictEqual(stateAfterOk.completedSteps, [1], 'Normal end_turn response must mark step 1 complete');
+  } finally {
+    await new Promise((resolve) => anthropicServer.close(resolve));
+    fs.rmSync(anthropicRunDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  }
 
   calls.length = 0;
   const geminiText = await chatCompletion(

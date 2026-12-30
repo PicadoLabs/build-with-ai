@@ -303,7 +303,7 @@ npx build-with-ai next --run --review
 npx build-with-ai next --run --provider ollama
 ```
 
-Supported providers: `openai`, `anthropic`, `gemini`, `deepseek`, `groq`, `together`, `ollama`.
+Supported providers: `openai`, `anthropic`, `gemini`, `deepseek`, `groq`, `together`, `ollama`. For `anthropic`, output + thinking tokens default to `16384` and can be overridden with `ANTHROPIC_MAX_TOKENS` in your environment or `.buildwithai/.env` if supported by the selected model.
 
 #### Closed-Loop Verification
 
