@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "test": "node tests/run.js",
+    "benchmark": "node tests/benchmark.js",
     "test:e2e": "node tests/e2e-test.js",
     "test:all": "npm test && node tests/e2e-test.js",
     "lint": "eslint \"{bin,lib,tests,.github/scripts}/**/*.js\"",
