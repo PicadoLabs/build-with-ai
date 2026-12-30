@@ -733,7 +733,11 @@ async function executeFullE2ETest() {
 
     const dryRunRes = runSync(['export', '--dry-run'], testDir);
     assert(dryRunRes.stdout.includes('README.md'), 'Dry run lists README.md');
-    assert(dryRunRes.stdout.includes('BUILD_LOG.md'), 'Dry run lists BUILD_LOG.md');
+    assert.strictEqual(
+      dryRunRes.stdout.split('BUILD_LOG.md').length - 1,
+      1,
+      'Dry run lists a new BUILD_LOG.md exactly once'
+    );
     assert(dryRunRes.stdout.includes('ARCHITECTURE.md'), 'Dry run lists ARCHITECTURE.md');
     assert(dryRunRes.stdout.includes('AGENTS.md'), 'Dry run lists AGENTS.md');
     assert(dryRunRes.stdout.includes('CONTEXT.md'), 'Dry run lists CONTEXT.md');

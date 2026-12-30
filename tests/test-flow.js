@@ -983,6 +983,44 @@ async function runTests() {
   );
   console.log('  ✔ Clipboard reading falls back to null and returns text when available.');
 
+  // A prompt copied by next is not an AI response. Reject it before any workflow writes.
+  const clipboardGuardDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-clipboard-guard-'));
+  try {
+    const preload = path.join(clipboardGuardDir, 'clipboard.cjs');
+    const cli = path.join(__dirname, '..', 'bin', 'cli.js');
+    const storage = getStorageDir(tempDir);
+    const beforeState = fs.readFileSync(path.join(storage, 'state.json'));
+    const beforeContext = fs.readFileSync(path.join(storage, 'context.json'));
+    const beforeHistory = fs.readdirSync(path.join(storage, 'history'));
+    assert.strictEqual(fs.existsSync(getSnapshotsDir(tempDir)), false);
+    for (const [flag, text] of [
+      ['--from-clipboard', res1.resolvedPrompt],
+      ['--auto', res1.resolvedPrompt.replace(/\n/g, '\r\n') + '\r\n']
+    ]) {
+      fs.writeFileSync(
+        preload,
+        'require(' +
+          JSON.stringify(require.resolve('../lib/clipboard')) +
+          ').readFromClipboard = async () => ' +
+          JSON.stringify(text) +
+          ';'
+      );
+      const result = spawnSync(process.execPath, ['--require', preload, cli, 'done', flag], {
+        cwd: tempDir,
+        encoding: 'utf8',
+        timeout: 5000
+      });
+      assert.strictEqual(result.status, 1);
+      assert.match(result.stderr, /Clipboard still contains the current step prompt/);
+      assert.deepStrictEqual(fs.readFileSync(path.join(storage, 'state.json')), beforeState);
+      assert.deepStrictEqual(fs.readFileSync(path.join(storage, 'context.json')), beforeContext);
+      assert.deepStrictEqual(fs.readdirSync(path.join(storage, 'history')), beforeHistory);
+      assert.strictEqual(fs.existsSync(getSnapshotsDir(tempDir)), false);
+    }
+  } finally {
+    fs.rmSync(clipboardGuardDir, { recursive: true, force: true });
+  }
+
   // Test 4c: OSC 52 clipboard fallback for remote/headless sessions (#199)
   console.log('\n▶ Test 4c: OSC 52 Clipboard Fallback');
   const oscWrites = [];
@@ -1816,9 +1854,180 @@ async function runTests() {
   assert(!preservedPaths.includes(path.join(tempDir, 'AGENTS.md')));
   assert.strictEqual(fs.readFileSync(path.join(tempDir, 'ARCHITECTURE.md'), 'utf8'), 'My architecture notes');
   assert.strictEqual(fs.readFileSync(path.join(tempDir, 'AGENTS.md'), 'utf8'), 'My agent instructions');
+
+  const buildLogPath = path.join(tempDir, 'BUILD_LOG.md');
+  const userBuildLog = 'My own build notes';
+  fs.writeFileSync(buildLogPath, userBuildLog, 'utf8');
+  const originalBuildLogMtime = fs.statSync(buildLogPath).mtimeMs;
+  const dryRunOutput = [];
+  const originalLog = console.log;
+  console.log = (...args) => dryRunOutput.push(args.join(' '));
+  try {
+    await runExport(tempDir, { dryRun: true, interactive: false });
+  } finally {
+    console.log = originalLog;
+  }
+  assert(
+    dryRunOutput.some((line) => line.includes('BUILD_LOG.md (exists; will be preserved)')),
+    'Dry run must report that an existing BUILD_LOG.md will be preserved'
+  );
+  assert.strictEqual(
+    dryRunOutput.filter((line) => line.includes('BUILD_LOG.md')).length,
+    1,
+    'Dry run must list the existing BUILD_LOG.md exactly once'
+  );
+  assert.strictEqual(fs.readFileSync(buildLogPath, 'utf8'), userBuildLog, 'Dry run must not change BUILD_LOG.md');
+  assert.strictEqual(fs.statSync(buildLogPath).mtimeMs, originalBuildLogMtime, 'Dry run must not rewrite BUILD_LOG.md');
+
+  const preservedBuildLogPaths = await runExport(tempDir, { interactive: false });
+  assert(!preservedBuildLogPaths.includes(buildLogPath), 'Preserved BUILD_LOG.md must not be reported as written');
+  assert.strictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    'Normal export must preserve an existing BUILD_LOG.md'
+  );
+
+  dryRunOutput.length = 0;
+  console.log = (...args) => dryRunOutput.push(args.join(' '));
+  try {
+    await runExport(tempDir, { dryRun: true, force: true, interactive: false });
+  } finally {
+    console.log = originalLog;
+  }
+  const forcedBuildLogLines = dryRunOutput.filter((line) => line.includes('BUILD_LOG.md'));
+  assert.strictEqual(forcedBuildLogLines.length, 1, 'Forced dry run must list BUILD_LOG.md exactly once');
+  assert(!forcedBuildLogLines[0].includes('preserved'), 'Forced dry run must not claim BUILD_LOG.md is preserved');
+  assert.strictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    'Dry run with --force must not change BUILD_LOG.md'
+  );
+  await runExport(tempDir, { force: true, interactive: false });
+  assert.notStrictEqual(
+    fs.readFileSync(buildLogPath, 'utf8'),
+    userBuildLog,
+    '--force must overwrite an existing BUILD_LOG.md'
+  );
   await runExport(tempDir, { force: true });
   assert.notStrictEqual(fs.readFileSync(path.join(tempDir, 'ARCHITECTURE.md'), 'utf8'), 'My architecture notes');
   assert.notStrictEqual(fs.readFileSync(path.join(tempDir, 'AGENTS.md'), 'utf8'), 'My agent instructions');
+
+  // Test 10b.2: a user's own BUILD_LOG.md survives, while a generated one is refreshed (#337).
+  const logPath = path.join(tempDir, 'BUILD_LOG.md');
+  const exportCli = (...args) =>
+    spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'export', ...args], {
+      cwd: tempDir,
+      encoding: 'utf8',
+      env: { ...process.env, NO_COLOR: '1' }
+    });
+  fs.writeFileSync(logPath, 'My build notes', 'utf8');
+  assert.match(exportCli('--dry-run').stdout, /BUILD_LOG\.md \(exists; will be preserved\)/);
+  const preservedLog = exportCli();
+  assert.strictEqual(preservedLog.status, 0);
+  assert.match(preservedLog.stdout, /BUILD_LOG\.md was not generated by build-with-ai; preserving it/);
+  assert(!preservedLog.stdout.includes('Full step-by-step history log'), 'A preserved log is not reported as written');
+  assert.strictEqual(fs.readFileSync(logPath, 'utf8'), 'My build notes');
+  assert(!(await runExport(tempDir, { interactive: false })).includes(logPath));
+  assert((await runExport(tempDir, { force: true })).includes(logPath), '--force replaces the log');
+  fs.appendFileSync(logPath, 'stale entry');
+  assert(!exportCli('--dry-run').stdout.includes('BUILD_LOG.md (exists'));
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath));
+  assert(!fs.readFileSync(logPath, 'utf8').includes('stale entry'), 'A generated log is refreshed without --force');
+
+  // Git can check a generated log out with CRLF line endings; it is still a generated log.
+  fs.writeFileSync(logPath, fs.readFileSync(logPath, 'utf8').replace(/\n/g, '\r\n'), 'utf8');
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath));
+
+  // Names and titles are free text, so they can contain newlines or even the heading itself.
+  const exportState = loadState(tempDir);
+  for (const templateTitle of [
+    `Custom\n${'x'.repeat(5000)}`,
+    'Guide to # Build Log: reports',
+    'Two\n# Build Log: headings'
+  ]) {
+    saveState({ ...exportState, templateTitle }, tempDir);
+    await runExport(tempDir, { force: true });
+    assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An unusual title is recognized');
+  }
+  saveState(exportState, tempDir);
+  await runExport(tempDir, { force: true });
+  const generatedLog = fs.readFileSync(logPath, 'utf8');
+
+  saveState({ ...exportState, projectName: 'Renamed' }, tempDir);
+  assert(
+    (await runExport(tempDir, { interactive: false })).includes(logPath),
+    'A log from before a rename is refreshed'
+  );
+  saveState(exportState, tempDir);
+
+  // New logs keep a multi-line title on one line, so they are recognized after the title changes.
+  saveState({ ...exportState, templateTitle: 'Custom\nTemplate' }, tempDir);
+  await runExport(tempDir, { interactive: false });
+  assert(fs.readFileSync(logPath, 'utf8').includes('- **Template:** Custom Template\n'));
+  saveState(exportState, tempDir);
+  assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'A changed title is refreshed');
+
+  // Logs from earlier releases can have a multi-line title.
+  saveState({ ...exportState, templateTitle: 'Custom\nTemplate' }, tempDir);
+  fs.writeFileSync(logPath, generatedLog.replace(/(Template:\*\* ).*/, '$1Custom\nTemplate'), 'utf8');
+  assert(
+    (await runExport(tempDir, { interactive: false })).includes(logPath),
+    'An earlier multi-line log is refreshed'
+  );
+  saveState(exportState, tempDir);
+
+  // An interrupted export can leave an empty log, or one cut off after the start time that identifies it.
+  const exportedAt = generatedLog.indexOf('- **Exported At:** ');
+  for (const length of [0, exportedAt + 24, generatedLog.indexOf('Completed Steps:** ') + 20]) {
+    fs.writeFileSync(logPath, generatedLog.slice(0, length), 'utf8');
+    assert((await runExport(tempDir, { interactive: false })).includes(logPath), 'An interrupted log is regenerated');
+  }
+
+  const ownLog = '# Build Log: my notes\n\nWritten by hand\n';
+  for (const content of [
+    ownLog,
+    generatedLog.split('\n')[0],
+    generatedLog.slice(0, exportedAt),
+    `${ownLog}\n${generatedLog}`,
+    generatedLog.replace(/(Exported At:\*\* )[^]*/, '$1not recorded\n\nWritten by hand\n'),
+    `${ownLog}- **Exported At:** 2026-12-27T12:00:00.000Z\n- **Completed Steps:** 1 of 4\n`
+  ]) {
+    fs.writeFileSync(logPath, content, 'utf8');
+    assert(!(await runExport(tempDir, { interactive: false })).includes(logPath));
+    assert.strictEqual(fs.readFileSync(logPath, 'utf8'), content, 'A log with only part of the header is preserved');
+  }
+
+  fs.rmSync(logPath);
+  await runExport(tempDir, {
+    interactive: true,
+    prompt: async () => {
+      fs.writeFileSync(logPath, ownLog, 'utf8');
+      return { action: 'fallback' };
+    }
+  });
+  assert.strictEqual(fs.readFileSync(logPath, 'utf8'), ownLog, 'A log created during the README prompt is preserved');
+
+  // Root can open any file, so the read-only case only applies to other users.
+  if (process.platform !== 'win32' && process.getuid() !== 0) {
+    fs.writeFileSync(logPath, generatedLog, 'utf8');
+    fs.chmodSync(logPath, 0o444);
+    const readOnlyExport = exportCli();
+    assert.strictEqual(readOnlyExport.status, 0, 'A read-only log does not stop the export');
+    assert.match(readOnlyExport.stdout, /BUILD_LOG\.md could not be opened for updating \(EACCES\); preserving it/);
+    fs.chmodSync(logPath, 0o644);
+  }
+
+  if (process.platform !== 'win32') {
+    fs.rmSync(logPath);
+    assert.strictEqual(spawnSync('mkfifo', [logPath]).status, 0);
+    const pipeExport = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'export'], {
+      cwd: tempDir,
+      encoding: 'utf8',
+      timeout: 30000
+    });
+    assert.strictEqual(pipeExport.status, 0, 'Export does not block on a named pipe');
+  }
+  fs.rmSync(logPath);
 
   await runExport(tempDir, { outDir: 'export-preview', interactive: false });
   assert(fs.existsSync(path.join(tempDir, 'export-preview', 'ARCHITECTURE.md')));

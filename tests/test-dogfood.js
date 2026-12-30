@@ -111,10 +111,12 @@ async function dogfoodTemplate(templateId) {
     });
   });
 
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-
   try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const { port } = server.address();
     const init = await runCli(projectDir, [
       'init',
       '-y',
@@ -200,7 +202,9 @@ async function dogfoodTemplate(templateId) {
     }
     console.log(`  Dogfooded ${templateId} end-to-end: ${template.steps.length} steps, export, rules, and skill.`);
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    if (server.listening) {
+      await new Promise((resolve) => server.close(resolve));
+    }
     fs.rmSync(root, { recursive: true, force: true });
   }
 }

@@ -117,7 +117,7 @@ npx build-with-ai export --rules
 
 ## Available Templates
 
-`build-with-ai` ships with 14 production-ready workflow templates:
+`build-with-ai` ships with 12 production-ready workflow templates:
 
 | Template ID | Name | Steps | Core Stack |
 | :--- | :--- | :---: | :--- |
@@ -126,8 +126,6 @@ npx build-with-ai export --rules
 | `nextjs-app-router` | Production Next.js App Router Application | 12 | Next.js App Router, TypeScript, Server Actions, database and auth of your choice |
 | `rest-api` | Backend REST API Service | 10 | Node.js, Fastify / Express, PostgreSQL, Zod |
 | `fastapi-backend` | Python FastAPI Microservices | 12 | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic |
-| `go-rest-api` | Production Go REST API | 12 | Go, chi / net/http, pgx, golang-migrate, slog |
-| `rust-axum-api` | Production Rust Axum API | 12 | Rust, Axum, Tokio, SQLx, PostgreSQL, tracing |
 | `mobile-app` | Cross-Platform Mobile App | 15 | React Native, Expo Router, NativeWind, EAS Build |
 | `flutter-app` | Flutter Mobile Application | 16 | Flutter 3.x, Dart, Riverpod / BLoC, Clean Architecture |
 | `electron-app` | Electron Desktop Application | 12 | Electron, Vite, React, IPC Handlers, electron-builder |
@@ -224,10 +222,6 @@ An interactive terminal still gets the original wizard: supplied flags prefill t
 prompts, and omitted values are asked. If stdin is not a terminal and only *some* flags are passed,
 the command fails with the list of missing flags instead of waiting for input.
 
-Commands that still ask questions accept piped answers. If the input stream ends before every
-prompt is answered, the command exits with code 1 and a short message rather than a readline stack trace.
-For an unattended initialization, use `--yes` or provide all four input flags.
-
 ### CI example
 
 ```yaml
@@ -280,7 +274,7 @@ For an unattended initialization, use `--yes` or provide all four input flags.
 | `npx build-with-ai export --skill` | Also generate `SKILL.md` with concise project context, workflow commands, and key decisions. |
 | `npx build-with-ai export --rules` | Sync decisions into `.cursorrules`, `.cursor/rules/project-decisions.mdc`, `.windsurfrules`, `CLAUDE.md`, `.github/copilot-instructions.md`, and `AGENTS.md` (combine with `--skill` to also generate `SKILL.md`). |
 | `npx build-with-ai export --dry-run` | Preview the export paths without writing any files. |
-| `npx build-with-ai export --force` | Overwrite existing `README.md`, `ARCHITECTURE.md`, `AGENTS.md`, and `SKILL.md`. |
+| `npx build-with-ai export --force` | Overwrite existing `README.md`, `BUILD_LOG.md`, `ARCHITECTURE.md`, `AGENTS.md`, and `SKILL.md`. |
 | `npx build-with-ai reset` | Clean `.buildwithai/` state while preserving project source code. |
 | `npx build-with-ai mcp` | Launch Model Context Protocol (MCP) stdio server. |
 
@@ -288,6 +282,7 @@ The architecture export summarizes the recorded stack, service boundaries, and d
 The agent instructions export includes recorded testing commands, style rules, and restricted
 paths. Missing decisions are identified instead of being filled with guessed settings.
 Existing `AGENTS.md`, `ARCHITECTURE.md`, and `SKILL.md` files are preserved unless you use `--force`.
+`BUILD_LOG.md` is refreshed on each export, but a file that `export` did not generate is preserved the same way.
 
 ---
 
