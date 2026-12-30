@@ -4514,6 +4514,21 @@ async function runTests() {
     assert.strictEqual(fs.readFileSync(path.join(safeDir, 'src', 'app.js'), 'utf8'), "console.log('hi');\n");
     assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'evil.js')), 'Traversal file must not exist');
 
+    const [directory, nextFile] = writeFileBlocks(safeDir, [
+      { path: 'src', content: 'not a file' },
+      { path: 'src/next.txt', content: 'next' }
+    ]);
+    assert.deepStrictEqual(directory, {
+      path: 'src',
+      absolute: path.join(safeDir, 'src'),
+      created: false,
+      written: false,
+      skipped: 'target path is a directory',
+      validationError: null
+    });
+    assert.strictEqual(nextFile.written, true);
+    assert.strictEqual(fs.readFileSync(path.join(safeDir, 'src', 'next.txt'), 'utf8'), 'next');
+
     const reserved = writeFileBlocks(safeDir, [
       { path: '.git/hooks/pre-commit', content: 'evil' },
       { path: '.buildwithai/state.json', content: 'evil' },
