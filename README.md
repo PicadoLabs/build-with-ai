@@ -173,7 +173,7 @@ npx build-with-ai init -y --template web-app --name "AutomatedApp"
 | Flag | Description |
 | :--- | :--- |
 | `-y, --yes` | Never prompt. Missing values fall back to the defaults below. |
-| `--template <id\|path\|url>` | Built-in template ID, local JSON path, or HTTP(S) URL. |
+| `--template <id\|path\|url>` | Built-in template ID, local JSON path, or HTTPS URL. |
 | `--name <string>` | Project name. |
 | `--level <level>` | `Beginner`, `Intermediate`, or `Experienced` (case-insensitive). |
 | `--idea <string>` | One-line project idea or problem description. |
@@ -195,7 +195,8 @@ validation instead of being replaced by a default.
 
 `--template` accepts three kinds of value, resolved in this order:
 
-1. An `http://` or `https://` URL is downloaded and persisted to `.buildwithai/template.json`.
+1. An `https://` URL is downloaded and persisted to `.buildwithai/template.json`. Plain `http://` URLs,
+   redirects to them, and responses larger than 1 MB are rejected.
 2. A value that exists on disk, contains a path separator, starts with `.`, or ends in `.json` is
    loaded as a local template file.
 3. Anything else is treated as a built-in template ID, such as `saas-mvp`.

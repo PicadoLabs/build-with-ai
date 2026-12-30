@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Non-Interactive Project Initialization:** `init` accepts `--yes/-y`, `--name`, `--level`, and `--idea`, enabling zero-prompt setup in CI, Docker, devcontainers, and coding agents. `--yes` fills missing values from documented defaults (`web-app`, current directory name, `Intermediate`, and a generic project idea), and stdin is never read.
-- **Built-in Template Selection via `--template`:** `--template` now accepts a built-in template ID (for example `--template saas-mvp`) alongside local file paths and HTTP(S) URLs.
+- **Built-in Template Selection via `--template`:** `--template` now accepts a built-in template ID (for example `--template saas-mvp`) alongside local file paths and HTTPS URLs.
 - **MCP Prompts and Resources:** the MCP server now implements `prompts/list`, `prompts/get`, `resources/list`, and `resources/read`. Workflow steps are exposed as prompts (`build-with-ai` for the current step, `step-N` for each step), and `context.json` is exposed as the `buildwithai://context` resource. The `initialize` response advertises the `prompts` and `resources` capabilities.
 - **Headless Re-Initialization Guard:** a non-interactive re-init exits 1 with a `--force` hint instead of overwriting an existing workflow. `--force` replaces state only after the template loads and every value validates.
 
@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fail-Fast on Partial Flags:** when stdin is not a terminal and only some init values are supplied, `init` exits 1 with the missing flag names instead of waiting for input that will never arrive.
 - **Decision Parsing of Bold Colons and Wide Tables:** `parseDecisions` now extracts `- **Key:** Value` pairs (colon inside the bold markers) and reads key/value from the first two cells of Markdown decision tables with extra columns (e.g. Rationale), instead of dropping those rows.
 - **Existing BUILD_LOG.md on Export:** `export` keeps a `BUILD_LOG.md` that it did not generate, unless `--force` is used, and `--dry-run` shows it as preserved.
+
+### Security
+- **Remote Template Downloads:** `init --template <url>` now rejects `http://` URLs, redirects to non-HTTPS URLs, and responses larger than 1 MB.
 
 ---
 
