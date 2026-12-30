@@ -46,6 +46,7 @@ const { detectSlopMarkers } = require('../lib/stepRunner');
 const logger = require('../lib/logger');
 
 const program = new Command();
+let activeDoneSnapshotStep = null;
 
 function requireInitializedProject() {
   if (isInitialized()) return;
@@ -1046,6 +1047,7 @@ program
     // recorded, so `npx build-with-ai undo` can restore the exact pre-step
     // state (#115). Removed again below if the user declines to advance.
     saveSnapshot(currentStepNum);
+    activeDoneSnapshotStep = currentStepNum;
 
     // Soft, non-blocking nudge: warn if the step's declared target files
     // have not been created in the workspace yet.
@@ -1077,6 +1079,7 @@ program
       ]);
       if (!advanceAnyway) {
         deleteSnapshot(currentStepNum);
+        activeDoneSnapshotStep = null;
         console.log(
           pc.dim('Keeping the current step open. Create the missing files, then run `npx build-with-ai done` again.')
         );
@@ -1279,6 +1282,7 @@ program
           saveContext(snapshot.context);
         }
         deleteSnapshot(currentStepNum);
+        activeDoneSnapshotStep = null;
         console.log(
           pc.dim(
             confirmDecision === 'later'
@@ -1296,6 +1300,7 @@ program
     }
     state.currentStep = currentStepNum + 1;
     saveState(state);
+    activeDoneSnapshotStep = null;
 
     console.log();
     logger.success(pc.bold(`Step ${currentStepNum} completed! Advanced to Step ${state.currentStep}/${totalSteps}.`));
@@ -1755,9 +1760,23 @@ program.action(async () => {
 });
 
 program.parseAsync(process.argv).catch((error) => {
-  // Corrupted state with no snapshot to restore from already carries a
-  // complete, actionable message: print it without a stack trace (#211).
-  if (error && error.code === 'CORRUPTED_STATE_NO_SNAPSHOT') {
+  if (error && error.code === 'PROMPT_INPUT_ENDED') {
+    if (activeDoneSnapshotStep !== null) {
+      const snapshot = loadSnapshot(activeDoneSnapshotStep);
+      if (snapshot && snapshot.context) {
+        saveContext(snapshot.context);
+      }
+      deleteSnapshot(activeDoneSnapshotStep);
+      activeDoneSnapshotStep = null;
+      console.log(
+        pc.dim('Keeping the current step open. Run `npx build-with-ai done` again after the input is available.')
+      );
+    }
+    const [firstLine, ...rest] = error.message.split('\n');
+    console.error('\n' + pc.red(firstLine) + (rest.length ? '\n' + rest.join('\n') : ''));
+  } else if (error && error.code === 'CORRUPTED_STATE_NO_SNAPSHOT') {
+    // Corrupted state with no snapshot to restore from already carries a
+    // complete, actionable message: print it without a stack trace (#211).
     console.error(error.message);
   } else {
     console.error(error);

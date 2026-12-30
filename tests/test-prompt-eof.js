@@ -3,7 +3,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { initState, loadState, loadContext } = require('../lib/state');
+const { initState, loadState, loadContext, loadSnapshot } = require('../lib/state');
 
 const cli = path.resolve(__dirname, '../bin/cli.js');
 const ui = path.resolve(__dirname, '../lib/ui.js');
@@ -115,8 +115,37 @@ try {
   assert.match(done.stdout, /not detected/);
   assert.strictEqual(loadState(root).currentStep, 1, 'EOF must not advance the workflow');
   const context = loadContext(root);
-  assert.strictEqual(context.decisions.framework, 'React');
+  assert.strictEqual(context.decisions.framework, undefined);
   assert.strictEqual(context.decisions.database, undefined);
+  assert.strictEqual(loadSnapshot(1, root), null, 'EOF must remove the interrupted snapshot');
+
+  const runDoneWithClipboard = (text, input = '') =>
+    run(
+      [
+        '-e',
+        `require(${JSON.stringify(clipboard)}).readFromClipboard = async () => ${JSON.stringify(text)};
+    process.argv = [process.argv[0], ${JSON.stringify(cli)}, 'done', '--from-clipboard'];
+    require(${JSON.stringify(cli)});`
+      ],
+      root,
+      input
+    );
+
+  const interrupted = runDoneWithClipboard('Framework: React\nDatabase: PostgreSQL');
+  expectInputEnded(interrupted);
+  assert.match(interrupted.stdout, /Expected outcomes for this step/);
+  assert.strictEqual(loadState(root).currentStep, 1, 'EOF at confirmation must not advance the workflow');
+  assert.strictEqual(loadSnapshot(1, root), null, 'EOF at confirmation must remove the snapshot');
+  const restored = loadContext(root);
+  assert.strictEqual(restored.decisions.framework, undefined);
+  assert.strictEqual(restored.decisions.database, undefined);
+
+  const retry = runDoneWithClipboard('Framework: React\nDatabase: PostgreSQL', '\n');
+  assert.strictEqual(retry.status, 0, retry.stdout + retry.stderr);
+  assert.strictEqual(loadState(root).currentStep, 2);
+  const retriedContext = loadContext(root);
+  assert.strictEqual(retriedContext.decisions.framework, 'React');
+  assert.strictEqual(retriedContext.decisions.database, 'PostgreSQL');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
