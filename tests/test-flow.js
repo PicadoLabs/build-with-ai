@@ -4480,6 +4480,11 @@ async function runTests() {
   const safeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-aiclient-'));
   try {
     assert.strictEqual(resolveTargetPath(safeDir, '../evil.js'), null, 'Path traversal rejected');
+    assert.strictEqual(
+      resolveTargetPath(safeDir, '..foo.js'),
+      path.join(safeDir, '..foo.js'),
+      'Dot-prefixed filename allowed'
+    );
     assert.strictEqual(resolveTargetPath(safeDir, '/abs/path.js'), null, 'Absolute path rejected');
     assert.strictEqual(resolveTargetPath(safeDir, ''), null, 'Empty path rejected');
     assert.strictEqual(resolveTargetPath(safeDir, 'src/app.js'), path.join(safeDir, 'src', 'app.js'));
