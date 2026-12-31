@@ -232,7 +232,12 @@ require(process.env.BWA_CLI);`
         }
       });
       assert.strictEqual(switched.status, 1, switched.stdout + switched.stderr);
-      assert.match(switched.stdout + switched.stderr, /Branch storage changed before the step finished/);
+      git(['checkout', '-q', 'branch-a']);
+      const branchAContext = loadContext(branchRoot);
+      assert.strictEqual(branchAContext.decisions.framework, undefined, 'interrupted branch decisions cleared');
+      assert.strictEqual(branchAContext.decisions.database, undefined, 'interrupted branch decisions cleared');
+      assert.strictEqual(loadSnapshot(1, branchRoot), null, 'interrupted branch snapshot removed');
+      git(['checkout', '-q', 'branch-b']);
       assert.strictEqual(loadContext(branchRoot).decisions.framework, 'Vue', 'other branch context preserved');
       assert.notStrictEqual(loadSnapshot(1, branchRoot), null, 'other branch snapshot preserved');
     } finally {
@@ -241,6 +246,72 @@ require(process.env.BWA_CLI);`
     }
   } finally {
     fs.rmSync(branchRoot, { recursive: true, force: true });
+  }
+
+  // EOF at the missing-target prompt must not restore an older context over
+  // a decision another terminal saved after the snapshot was taken.
+  const concurrentRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-concurrent-eof-'));
+  try {
+    const missingTemplate = {
+      id: 'missing-target',
+      title: 'Missing target',
+      steps: [
+        {
+          id: 'first',
+          title: 'First step',
+          prompt: 'Create the missing file.',
+          targetFiles: ['missing.txt'],
+          writes: ['decisions.framework']
+        }
+      ]
+    };
+    initState(
+      {
+        projectName: 'Concurrent EOF test',
+        templateId: missingTemplate.id,
+        templateTitle: missingTemplate.title,
+        experienceLevel: 'Beginner',
+        projectIdea: 'Test that rollback preserves concurrent context edits.',
+        totalSteps: 1,
+        customTemplate: missingTemplate
+      },
+      concurrentRoot
+    );
+    const concurrentPreload = path.join(root, 'concurrent-eof-preload.js');
+    fs.writeFileSync(
+      concurrentPreload,
+      `const ui = require(process.env.BWA_UI_MODULE);
+const state = require(process.env.BWA_STATE_MODULE);
+ui.safePrompt = async () => {
+  state.saveContext({ decisions: { framework: 'Concurrent' } }, process.cwd());
+  const error = new Error('Input ended before all prompts were answered. Use an interactive terminal or pipe input.');
+  error.code = 'PROMPT_INPUT_ENDED';
+  throw error;
+};
+process.argv = [process.argv[0], process.env.BWA_CLI, 'done'];
+require(process.env.BWA_CLI);`
+    );
+    const concurrent = spawnSync(process.execPath, [concurrentPreload], {
+      cwd: concurrentRoot,
+      input: '',
+      encoding: 'utf8',
+      timeout: 10000,
+      env: {
+        ...process.env,
+        BUILD_WITH_AI_BRANCH_SCOPED: '0',
+        FORCE_COLOR: '0',
+        NO_COLOR: '1',
+        BWA_UI_MODULE: ui,
+        BWA_STATE_MODULE: path.resolve(__dirname, '../lib/state.js'),
+        BWA_CLI: cli
+      }
+    });
+    expectInputEnded(concurrent);
+    assert.strictEqual(loadContext(concurrentRoot).decisions.framework, 'Concurrent');
+    assert.strictEqual(loadSnapshot(1, concurrentRoot), null, 'EOF must remove the snapshot');
+    assert.strictEqual(loadState(concurrentRoot).currentStep, 1, 'EOF must not advance the workflow');
+  } finally {
+    fs.rmSync(concurrentRoot, { recursive: true, force: true });
   }
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

@@ -14,7 +14,6 @@ const {
   saveHistory,
   getAllHistory,
   resetProject,
-  getStorageDir,
   saveSnapshot,
   loadSnapshot,
   deleteSnapshot,
@@ -50,17 +49,19 @@ const logger = require('../lib/logger');
 const program = new Command();
 let activeDoneSnapshot = null;
 
+function markActiveDoneContextWritten() {
+  if (activeDoneSnapshot) activeDoneSnapshot.wroteContext = true;
+}
+
 function rollbackActiveDoneSnapshot() {
   if (!activeDoneSnapshot) return false;
-  const { step, storageDir } = activeDoneSnapshot;
+  const { step, storageDir, wroteContext } = activeDoneSnapshot;
   activeDoneSnapshot = null;
-  if (getStorageDir() !== storageDir) {
-    logger.warn('Branch storage changed before the step finished; skipping rollback to preserve the current branch.');
-    return false;
-  }
-  const snapshot = loadSnapshot(step, process.cwd(), storageDir);
-  if (snapshot && snapshot.context) {
-    saveContext(snapshot.context, process.cwd(), storageDir);
+  if (wroteContext) {
+    const snapshot = loadSnapshot(step, process.cwd(), storageDir);
+    if (snapshot && snapshot.context) {
+      saveContext(snapshot.context, process.cwd(), storageDir);
+    }
   }
   deleteSnapshot(step, process.cwd(), storageDir);
   return true;
@@ -1066,7 +1067,7 @@ program
     // state (#115). Removed again below if the user declines to advance.
     const snapshotPath = saveSnapshot(currentStepNum);
     activeDoneSnapshot = snapshotPath
-      ? { step: currentStepNum, storageDir: path.dirname(path.dirname(snapshotPath)) }
+      ? { step: currentStepNum, storageDir: path.dirname(path.dirname(snapshotPath)), wroteContext: false }
       : null;
 
     // Soft, non-blocking nudge: warn if the step's declared target files
@@ -1146,6 +1147,7 @@ program
           setByPath(context, writeKey, found[writeKey]);
         }
         saveContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       } else {
         console.log();
@@ -1173,6 +1175,7 @@ program
           }
         }
         saveContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       } else if (stepWrites.length === 0) {
         const { generalDecision } = await safePrompt([
@@ -1187,6 +1190,7 @@ program
           setByPath(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
         }
         saveContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       }
     } else {
@@ -1266,6 +1270,7 @@ program
         }
 
         saveContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       }
     }
