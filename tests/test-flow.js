@@ -1124,6 +1124,28 @@ async function runTests() {
   assert.strictEqual(tableParsed.found['decisions.database'], 'PostgreSQL');
   assert.deepStrictEqual(tableParsed.missing, ['decisions.missing']);
 
+  // A comparison table may precede the final choices. Use it only for fields without an explicit decision.
+  const comparison = [
+    '| Category | Option A | Option B |',
+    '| --- | --- | --- |',
+    '| Runtime | Deno | Node.js 22 |',
+    '| Framework | Express | Fastify |',
+    '| Database | SQLite | PostgreSQL |',
+    '',
+    '- **Runtime**: Node.js 22',
+    'decisions.framework = Fastify'
+  ].join('\n');
+  const choices = parseDecisions(comparison, ['decisions.runtime', 'decisions.framework', 'decisions.database']);
+  assert.deepStrictEqual(choices.found, {
+    'decisions.runtime': 'Node.js 22',
+    'decisions.framework': 'Fastify',
+    'decisions.database': 'SQLite'
+  });
+  assert.deepStrictEqual(choices.missing, []);
+
+  const boldTable = parseDecisions('**Database** | SQLite | Local\nDatabase: PostgreSQL', ['decisions.database']);
+  assert.strictEqual(boldTable.found['decisions.database'], 'PostgreSQL');
+
   const authTable = '| **Auth Strategy** | `NextAuth.js with JWT` |';
   const authParsed = parseDecisions(authTable, ['decisions.authStrategy']);
   assert.strictEqual(authParsed.found['decisions.authStrategy'], 'NextAuth.js with JWT');
