@@ -58,6 +58,20 @@ function run() {
       'generated write through a symlinked reserved directory must not land in .git'
     );
 
+    // A symlink that resolves to the project root must still keep missing
+    // reserved destinations reserved.
+    fs.symlinkSync(project, path.join(project, '..root'), 'dir');
+    const rootResults = writeFileBlocks(project, [
+      { path: '..root/.github/workflows/check.yml', content: 'evil\n' },
+      { path: '..root/.env', content: 'evil\n' },
+      { path: '..foo.js', content: 'ordinary\n' }
+    ]);
+    assert.strictEqual(rootResults[0].written, false, 'root symlink reserved workflow write should be skipped');
+    assert.strictEqual(rootResults[1].written, false, 'root symlink reserved .env write should be skipped');
+    assert.strictEqual(rootResults[2].written, true, 'ordinary dot-prefixed filename must stay writable');
+    assert.strictEqual(fs.existsSync(path.join(project, '.github')), false);
+    assert.strictEqual(fs.existsSync(path.join(project, '.env')), false);
+
     // A symlink to the root .env file must not overwrite it either.
     fs.writeFileSync(path.join(project, '.env'), 'SECRET=1\n');
     fs.symlinkSync(path.join(project, '.env'), path.join(project, 'env-link'), 'file');
