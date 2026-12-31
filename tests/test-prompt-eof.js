@@ -313,6 +313,69 @@ require(process.env.BWA_CLI);`
   } finally {
     fs.rmSync(concurrentRoot, { recursive: true, force: true });
   }
+
+  // Rollback after done wrote context must remove only done's keys and keep a
+  // decision another terminal saved in the meantime.
+  const rollbackRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-rollback-keys-'));
+  try {
+    initState(
+      {
+        projectName: 'Rollback keys test',
+        templateId: template.id,
+        templateTitle: template.title,
+        experienceLevel: 'Beginner',
+        projectIdea: 'Test key-level rollback with a concurrent set.',
+        totalSteps: 1,
+        customTemplate: template
+      },
+      rollbackRoot
+    );
+    const rollbackPreload = path.join(root, 'rollback-keys-preload.js');
+    fs.writeFileSync(
+      rollbackPreload,
+      `const state = require(process.env.BWA_STATE_MODULE);
+const { setByPath } = require(process.env.BWA_CONTEXT_MODULE);
+const ui = require(process.env.BWA_UI_MODULE);
+require(process.env.BWA_CLIPBOARD_MODULE).readFromClipboard = async () => process.env.BWA_CLIPBOARD_TEXT;
+ui.safePrompt = async () => {
+  const context = state.loadContext(process.cwd());
+  setByPath(context, 'decisions.note', 'keep me');
+  state.saveContext(context, process.cwd());
+  const error = new Error('Input ended before all prompts were answered. Use an interactive terminal or pipe input.');
+  error.code = 'PROMPT_INPUT_ENDED';
+  throw error;
+};
+process.argv = [process.argv[0], process.env.BWA_CLI, 'done', '--from-clipboard'];
+require(process.env.BWA_CLI);`
+    );
+    const rolledBack = spawnSync(process.execPath, [rollbackPreload], {
+      cwd: rollbackRoot,
+      input: '',
+      encoding: 'utf8',
+      timeout: 10000,
+      env: {
+        ...process.env,
+        BUILD_WITH_AI_BRANCH_SCOPED: '0',
+        FORCE_COLOR: '0',
+        NO_COLOR: '1',
+        BWA_STATE_MODULE: path.resolve(__dirname, '../lib/state.js'),
+        BWA_CONTEXT_MODULE: path.resolve(__dirname, '../lib/contextBuilder.js'),
+        BWA_UI_MODULE: ui,
+        BWA_CLI: cli,
+        BWA_CLIPBOARD_MODULE: clipboard,
+        BWA_CLIPBOARD_TEXT: 'Framework: React\nDatabase: PostgreSQL'
+      }
+    });
+    expectInputEnded(rolledBack);
+    const rolledBackContext = loadContext(rollbackRoot);
+    assert.strictEqual(rolledBackContext.decisions.framework, undefined, 'done decision must be rolled back');
+    assert.strictEqual(rolledBackContext.decisions.database, undefined, 'done decision must be rolled back');
+    assert.strictEqual(rolledBackContext.decisions.note, 'keep me', 'concurrent decision must be kept');
+    assert.strictEqual(loadSnapshot(1, rollbackRoot), null, 'EOF must remove the snapshot');
+    assert.strictEqual(loadState(rollbackRoot).currentStep, 1, 'EOF must not advance the workflow');
+  } finally {
+    fs.rmSync(rollbackRoot, { recursive: true, force: true });
+  }
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

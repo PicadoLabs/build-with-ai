@@ -20,7 +20,7 @@ const {
   undoLastStep
 } = require('../lib/state');
 const { loadTemplates, getTemplate, resolveStepPrompt } = require('../lib/promptEngine');
-const { setByPath, getByPath, flattenObject } = require('../lib/contextBuilder');
+const { setByPath, getByPath, deleteByPath, flattenObject } = require('../lib/contextBuilder');
 const { runConfigEditor, formatEditorValue } = require('../lib/configEditor');
 const { copyToClipboard, readFromClipboard } = require('../lib/clipboard');
 const { parseDecisions } = require('../lib/decisionParser');
@@ -53,15 +53,37 @@ function markActiveDoneContextWritten() {
   if (activeDoneSnapshot) activeDoneSnapshot.wroteContext = true;
 }
 
+function setDoneContextValue(context, key, value) {
+  if (!setByPath(context, key, value)) return false;
+  if (activeDoneSnapshot) activeDoneSnapshot.contextWrites.set(key, value);
+  return true;
+}
+
+function sameContextValue(left, right) {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+    return false;
+  }
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 function rollbackActiveDoneSnapshot() {
   if (!activeDoneSnapshot) return false;
-  const { step, storageDir, wroteContext } = activeDoneSnapshot;
+  const { step, storageDir, wroteContext, contextWrites } = activeDoneSnapshot;
   activeDoneSnapshot = null;
-  if (wroteContext) {
-    const snapshot = loadSnapshot(step, process.cwd(), storageDir);
-    if (snapshot && snapshot.context) {
-      saveContext(snapshot.context, process.cwd(), storageDir);
+  const snapshot = loadSnapshot(step, process.cwd(), storageDir);
+  if (wroteContext && contextWrites.size > 0 && snapshot && snapshot.context) {
+    const current = loadContext(process.cwd(), storageDir);
+    for (const [key, writtenValue] of contextWrites) {
+      if (!sameContextValue(getByPath(current, key), writtenValue)) continue;
+      const previousValue = getByPath(snapshot.context, key);
+      if (previousValue === undefined) {
+        deleteByPath(current, key);
+      } else {
+        setByPath(current, key, previousValue);
+      }
     }
+    saveContext(current, process.cwd(), storageDir);
   }
   deleteSnapshot(step, process.cwd(), storageDir);
   return true;
@@ -1067,7 +1089,12 @@ program
     // state (#115). Removed again below if the user declines to advance.
     const snapshotPath = saveSnapshot(currentStepNum);
     activeDoneSnapshot = snapshotPath
-      ? { step: currentStepNum, storageDir: path.dirname(path.dirname(snapshotPath)), wroteContext: false }
+      ? {
+          step: currentStepNum,
+          storageDir: path.dirname(path.dirname(snapshotPath)),
+          wroteContext: false,
+          contextWrites: new Map()
+        }
       : null;
 
     // Soft, non-blocking nudge: warn if the step's declared target files
@@ -1144,7 +1171,7 @@ program
             .replace(/([A-Z])/g, ' $1')
             .replace(/^./, (str) => str.toUpperCase());
           console.log(`  ${pc.dim('•')} ${pc.bold(keyLabel)}: ${found[writeKey]}`);
-          setByPath(context, writeKey, found[writeKey]);
+          setDoneContextValue(context, writeKey, found[writeKey]);
         }
         saveContext(context);
         markActiveDoneContextWritten();
@@ -1171,7 +1198,7 @@ program
             }
           ]);
           if (val && val.trim()) {
-            setByPath(context, writeKey, val.trim());
+            setDoneContextValue(context, writeKey, val.trim());
           }
         }
         saveContext(context);
@@ -1187,7 +1214,7 @@ program
           }
         ]);
         if (generalDecision && generalDecision.trim()) {
-          setByPath(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
+          setDoneContextValue(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
         }
         saveContext(context);
         markActiveDoneContextWritten();
@@ -1252,7 +1279,7 @@ program
               }
             ]);
             if (val && val.trim()) {
-              setByPath(context, writeKey, val.trim());
+              setDoneContextValue(context, writeKey, val.trim());
             }
           }
         } else {
@@ -1265,7 +1292,7 @@ program
             }
           ]);
           if (generalDecision && generalDecision.trim()) {
-            setByPath(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
+            setDoneContextValue(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
           }
         }
 
