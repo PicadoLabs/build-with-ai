@@ -7,7 +7,9 @@ const { PassThrough } = require('stream');
 
 const {
   createMcpSession,
+  getPrompt,
   isResponseMessage,
+  listPrompts,
   parseSamplingResult,
   runMcpServer,
   SAMPLED_TOOL_DEFINITION
@@ -172,6 +174,25 @@ async function testSessionRouting() {
     console.log('  ✔ Closing the session rejects outstanding and new requests.');
   } finally {
     session.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function testUnavailablePromptState() {
+  const dir = createProject();
+  try {
+    // A JSON null reproduces a failed state load without relying on file permissions.
+    const statePath = path.join(dir, '.buildwithai', 'state.json');
+    fs.writeFileSync(statePath, 'null');
+    assert.strictEqual(isInitialized(dir), true);
+    assert.deepStrictEqual(listPrompts(dir), []);
+    for (const name of ['build-with-ai', 'step-1']) {
+      const { error } = getPrompt(dir, { name });
+      assert.strictEqual(error.code, -32602);
+      assert.match(error.message, /project state/i);
+    }
+    assert.strictEqual(fs.readFileSync(statePath, 'utf8'), 'null');
+  } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -611,6 +632,7 @@ process.on('exit', (code) => {
 
 async function runTests() {
   await testSessionRouting();
+  testUnavailablePromptState();
   await testParseSamplingResult();
   await testCapabilityNegotiation();
   await testSampledStep();
