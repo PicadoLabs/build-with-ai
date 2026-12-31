@@ -179,7 +179,13 @@ function runTests() {
       '..\\..\\secret.txt',
       '/etc/passwd',
       'C:\\Windows\\win.ini',
-      '\\\\server\\share\\file.txt'
+      '\\\\server\\share\\file.txt',
+      '..',
+      'a/..',
+      'a\\..',
+      'a/..\\b',
+      'a\\../b',
+      'a/../b'
     ];
     for (const target of rejectedTargets) {
       const bad = makeTemplate();
@@ -196,7 +202,7 @@ function runTests() {
     assert.match(notArrayResult.errors.join('\n'), /targetFiles must be an array of strings/);
 
     const valid = makeTemplate();
-    valid.steps[0].targetFiles = ['src/index.js', 'docs/guide.md'];
+    valid.steps[0].targetFiles = ['src/index.js', 'docs/guide.md', '..foo.js', 'src/..hidden/file.js'];
     const validResult = validateTemplate(valid);
     assert.strictEqual(validResult.valid, true, `Valid targetFiles rejected: ${JSON.stringify(validResult)}`);
 
