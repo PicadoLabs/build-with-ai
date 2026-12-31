@@ -686,6 +686,12 @@ async function runTests() {
   }
   console.log('Context path edge cases passed.');
 
+  // Remote templates must use HTTPS, so requests to a reserved HTTPS origin are
+  // forwarded to a local HTTP server instead of weakening the production check.
+  const remoteOrigin = 'https://example.test';
+  const forwardTo = (server) => (url, init) =>
+    fetch(url.replace(remoteOrigin, `http://127.0.0.1:${server.address().port}`), init);
+
   const remoteData = { type: 'remote-test', title: 'Remote test', steps: [{ id: 'first', prompt: 'test prompt' }] };
   const responses = [
     { status: 200, body: JSON.stringify(remoteData), valid: true },
@@ -709,7 +715,7 @@ async function runTests() {
   });
   try {
     for (const [index, response] of responses.entries()) {
-      const result = await loadRemoteTemplate(`http://127.0.0.1:${server.address().port}/${index}.json`);
+      const result = await loadRemoteTemplate(`${remoteOrigin}/${index}.json`, { fetchImpl: forwardTo(server) });
       if (response.valid) {
         assert.deepStrictEqual(result, {
           id: String(index),
@@ -734,7 +740,7 @@ async function runTests() {
       ['', 'custom'],
       ['?raw=true', 'custom']
     ]) {
-      const result = await loadRemoteTemplate(`http://127.0.0.1:${server.address().port}/${suffix}`);
+      const result = await loadRemoteTemplate(`${remoteOrigin}/${suffix}`, { fetchImpl: forwardTo(server) });
       assert(result, `Remote template with URL suffix "${suffix}" must load`);
       assert.strictEqual(result.id, expectedId, `URL suffix "${suffix}" must produce id "${expectedId}"`);
     }
@@ -878,9 +884,9 @@ async function runTests() {
   await new Promise((resolve) => remoteServer.listen(0, '127.0.0.1', resolve));
   let disconnectDeadline;
   try {
-    const remoteUrl = `http://127.0.0.1:${remoteServer.address().port}`;
+    const fetchImpl = forwardTo(remoteServer);
     const interrupted = await Promise.race([
-      loadRemoteTemplate(`${remoteUrl}/interrupted.json`),
+      loadRemoteTemplate(`${remoteOrigin}/interrupted.json`, { fetchImpl }),
       new Promise((resolve) => {
         disconnectDeadline = setTimeout(() => resolve('still waiting'), 2000);
       })
@@ -890,9 +896,9 @@ async function runTests() {
       null,
       'A disconnected response should fail promptly without waiting for the network timeout'
     );
-    const validRemote = await loadRemoteTemplate(`${remoteUrl}/valid.json`);
+    const validRemote = await loadRemoteTemplate(`${remoteOrigin}/valid.json`, { fetchImpl });
     assert.strictEqual(validRemote.title, 'Remote template', 'Later remote loads should still work');
-    const redirected = await loadRemoteTemplate(`${remoteUrl}/moved.json`);
+    const redirected = await loadRemoteTemplate(`${remoteOrigin}/moved.json`, { fetchImpl });
     assert(redirected !== null, 'A 302 redirect should be followed instead of failing (#141)');
     assert.strictEqual(redirected.title, 'Remote template', 'Redirected template should load from the redirect target');
     assert(getTemplate('web-app') !== null, 'Built-in templates should remain usable after a disconnect');
@@ -5192,9 +5198,9 @@ async function runTests() {
       timeout: 60000,
       stdio: ['ignore', 'pipe', 'pipe']
     });
-  const runInitCliAsync = (dir, args) =>
+  const runInitCliAsync = (dir, args, nodeArgs = []) =>
     new Promise((resolve) => {
-      const child = spawn(process.execPath, [initCliBin, 'init', ...args], {
+      const child = spawn(process.execPath, [...nodeArgs, initCliBin, 'init', ...args], {
         cwd: dir,
         env: initCliEnv,
         stdio: ['ignore', 'pipe', 'pipe']
@@ -5374,10 +5380,21 @@ async function runTests() {
     res.end();
   });
   await new Promise((resolve) => remoteInitServer.listen(0, '127.0.0.1', resolve));
+  const preloadDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-fetch-preload-'));
   try {
-    const remoteUrl = `http://127.0.0.1:${remoteInitServer.address().port}/remote-integration.json`;
+    // The child process cannot receive fetchImpl, so forward its global fetch.
+    const preloadPath = path.join(preloadDir, 'forward-fetch.js');
+    fs.writeFileSync(
+      preloadPath,
+      `const realFetch = globalThis.fetch;
+globalThis.fetch = (url, init) =>
+  realFetch(url.replace('${remoteOrigin}', 'http://127.0.0.1:${remoteInitServer.address().port}'), init);
+`
+    );
+    const nodeArgs = ['--require', preloadPath];
+    const remoteUrl = `${remoteOrigin}/remote-integration.json`;
     await withInitTempDir('buildwithai-cli-remote-', async (dir) => {
-      const result = await runInitCliAsync(dir, ['-y', '--template', remoteUrl, '--name', 'Remote CLI App']);
+      const result = await runInitCliAsync(dir, ['-y', '--template', remoteUrl, '--name', 'Remote CLI App'], nodeArgs);
       assert.strictEqual(
         result.status,
         0,
@@ -5394,8 +5411,8 @@ async function runTests() {
     });
 
     await withInitTempDir('buildwithai-cli-remote-missing-', async (dir) => {
-      const missingUrl = `http://127.0.0.1:${remoteInitServer.address().port}/missing-template.json`;
-      const result = await runInitCliAsync(dir, ['-y', '--template', missingUrl, '--name', 'Remote Missing']);
+      const missingUrl = `${remoteOrigin}/missing-template.json`;
+      const result = await runInitCliAsync(dir, ['-y', '--template', missingUrl, '--name', 'Remote Missing'], nodeArgs);
       assert.strictEqual(result.status, 1, `A failed remote load must exit 1. Output: ${initCliOutput(result)}`);
       assert.ok(
         initCliOutput(result).includes('Failed to load remote template'),
@@ -5404,7 +5421,17 @@ async function runTests() {
       assert.strictEqual(initStateExists(dir), false, 'A failed remote load must not write state.json');
       console.log('  ✔ A failed remote download exits 1 and writes nothing.');
     });
+
+    await withInitTempDir('buildwithai-cli-remote-http-', async (dir) => {
+      const httpUrl = `http://127.0.0.1:${remoteInitServer.address().port}/remote-integration.json`;
+      const result = await runInitCliAsync(dir, ['-y', '--template', httpUrl, '--name', 'Remote Http']);
+      assert.strictEqual(result.status, 1, `An http:// template must exit 1. Output: ${initCliOutput(result)}`);
+      assert.ok(initCliOutput(result).includes('must use an https:// URL'), 'The HTTPS requirement must be explained');
+      assert.strictEqual(initStateExists(dir), false, 'A refused http:// template must not write state.json');
+      console.log('  ✔ An http:// template URL exits 1 and writes nothing.');
+    });
   } finally {
+    fs.rmSync(preloadDir, { recursive: true, force: true });
     await new Promise((resolve) => remoteInitServer.close(resolve));
   }
 
