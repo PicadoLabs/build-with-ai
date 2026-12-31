@@ -3818,6 +3818,22 @@ async function runTests() {
   assert.strictEqual(unsafePathFetchCalled, false);
   console.log('  ✔ Unsafe target paths are rejected before AI execution.');
 
+  const dotFileArchitecture = JSON.stringify({
+    contextValid: true,
+    contextErrors: [],
+    dataContracts: [{ name: 'Example', fields: [] }],
+    targetFiles: ['..foo.js'],
+    implementationPlan: ['Create the example file']
+  });
+  const dotFileCoder = '```..foo.js\nconsole.log("pipeline test");\n```';
+  const dotFilePipeline = await runArchitectCoderPipeline({
+    ...pipelineArgs,
+    targetFiles: ['..foo.js'],
+    fetchImpl: createPipelineFetch([dotFileArchitecture, dotFileCoder, JSON.stringify({ approved: true, issues: [] })])
+  });
+  assert.strictEqual(dotFilePipeline.review.approved, true);
+  console.log('  ✔ Dot-prefixed target files reach the AI provider.');
+
   assert.deepStrictEqual(
     Object.keys(PROVIDERS).sort(),
     ['anthropic', 'deepseek', 'gemini', 'groq', 'jev', 'ollama', 'openai', 'together'],

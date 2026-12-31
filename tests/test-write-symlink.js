@@ -44,6 +44,31 @@ function run() {
     );
     assert.strictEqual(fileResult.written, false, 'symlinked file write should be skipped');
     assert.ok(fileResult.skipped, 'symlinked file write should report why it was skipped');
+
+    // A symlink inside the project that points at a reserved directory must
+    // not let a generated file block write into it.
+    fs.mkdirSync(path.join(project, '.git', 'hooks'), { recursive: true });
+    fs.symlinkSync(path.join(project, '.git'), path.join(project, '..alias'), 'dir');
+    const [reservedResult] = writeFileBlocks(project, [{ path: '..alias/hooks/pre-commit', content: '#!/bin/sh\n' }]);
+    assert.strictEqual(reservedResult.written, false, 'reserved symlink write should be skipped');
+    assert.ok(reservedResult.skipped, 'reserved symlink write should report why it was skipped');
+    assert.strictEqual(
+      fs.existsSync(path.join(project, '.git', 'hooks', 'pre-commit')),
+      false,
+      'generated write through a symlinked reserved directory must not land in .git'
+    );
+
+    // A symlink to the root .env file must not overwrite it either.
+    fs.writeFileSync(path.join(project, '.env'), 'SECRET=1\n');
+    fs.symlinkSync(path.join(project, '.env'), path.join(project, 'env-link'), 'file');
+    const [envResult] = writeFileBlocks(project, [{ path: 'env-link', content: 'OVERWRITTEN=1\n' }]);
+    assert.strictEqual(envResult.written, false, 'symlinked .env write should be skipped');
+    assert.ok(envResult.skipped, 'symlinked .env write should report why it was skipped');
+    assert.strictEqual(
+      fs.readFileSync(path.join(project, '.env'), 'utf8'),
+      'SECRET=1\n',
+      'generated write through a symlink to .env must not overwrite it'
+    );
     console.log('symlink write containment: OK');
   } finally {
     fs.rmSync(project, { recursive: true, force: true });
