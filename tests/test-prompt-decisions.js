@@ -20,6 +20,7 @@ assert.strictEqual(buildDecisionsInstruction(step, existing), '');
 const { resolvedPrompt: alreadyAsked } = resolveStepPrompt({ ...step, prompt: existing }, {});
 assert.strictEqual((alreadyAsked.match(/fenced code block tagged decisions/g) || []).length, 1);
 assert.strictEqual(buildDecisionsInstruction(step, '```decisions\n{}'), '');
+assert.strictEqual(buildDecisionsInstruction(step, '```DECISIONS\n{}'), '');
 console.log('  ✔ Existing decisions instructions are not duplicated.');
 
 assert.strictEqual(buildDecisionsInstruction({ prompt: 'No writes here.' }), '');
