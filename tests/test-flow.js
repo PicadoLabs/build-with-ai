@@ -3073,13 +3073,18 @@ async function runTests() {
       }
       if (previousDeepseekKey === undefined) delete process.env.DEEPSEEK_API_KEY;
       else process.env.DEEPSEEK_API_KEY = previousDeepseekKey;
-      fs.rmSync(scopedDir, { recursive: true, force: true });
+      fs.rmSync(scopedDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 500
+      });
     }
   }
 
   // Test 14: safePrompt cancels cleanly with exit status 130 on Ctrl+C
   console.log('\\n Test 14: safePrompt Ctrl+C handling');
-  const safePromptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-safeprompt-'));
+  const safePromptDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-safe-prompt-'));
   try {
     // Spawns a child process so safePrompt's process.exit(130) does not kill
     // this test runner. The child monkey-patches inquirer.prompt to simulate
@@ -3847,6 +3852,9 @@ async function runTests() {
     'GEMINI_API_KEY',
     'GEMINI_MODEL',
     'DEEPSEEK_API_KEY',
+    'DEEPSEEK_MODEL',
+    'GROQ_MODEL',
+    'TOGETHER_MODEL',
     'BUILD_WITH_AI_PROVIDER'
   ]) {
     savedEnv[key] = process.env[key];
@@ -3879,6 +3887,27 @@ async function runTests() {
     assert.strictEqual(geminiDefault.model, 'gemini-4-hydrogen', 'Gemini must default to a supported model');
     const geminiFromFlag = resolveProviderConfig({ provider: 'gemini', model: 'custom-gemini-model' });
     assert.strictEqual(geminiFromFlag.model, 'custom-gemini-model', 'Explicit Gemini model must take precedence');
+
+    const isolatedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-defaults-'));
+    try {
+      const deepseekDefault = resolveProviderConfig({ provider: 'deepseek', cwd: isolatedDir });
+      assert.strictEqual(deepseekDefault.model, 'deepseek-flash', 'DeepSeek must default to deepseek-flash');
+      const groqDefault = resolveProviderConfig({ provider: 'groq', cwd: isolatedDir });
+      assert.strictEqual(groqDefault.model, 'openai/gpt-oss-120b', 'Groq must default to openai/gpt-oss-120b');
+      const togetherDefault = resolveProviderConfig({ provider: 'together', cwd: isolatedDir });
+      assert.strictEqual(
+        togetherDefault.model,
+        'deepseek-ai/DeepSeek-V4.1-Flash',
+        'Together must default to deepseek-ai/DeepSeek-V4.1-Flash'
+      );
+    } finally {
+      fs.rmSync(isolatedDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 500
+      });
+    }
 
     const dotenvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'buildwithai-dotenv-'));
     try {
@@ -3993,11 +4022,10 @@ async function runTests() {
   assert.strictEqual(calls[0].init.headers.authorization, 'Bearer k');
   assert.strictEqual(JSON.parse(calls[0].init.body).model, 'gpt-6-luna');
   assert.strictEqual(
-    JSON.parse(calls[0].init.body).temperature,
-    0.2,
-    'Standard OpenAI models still send the default temperature'
+    Object.prototype.hasOwnProperty.call(JSON.parse(calls[0].init.body), 'temperature'),
+    false,
+    'OpenAI gpt-6-luna must not send temperature'
   );
-
   for (const model of ['o1', 'o1-mini', 'o1-preview', 'o3-mini']) {
     calls.length = 0;
     await chatCompletion({ kind: 'openai', baseUrl: 'https://api.openai.com/v1', model, apiKey: 'k' }, messages, {
@@ -4010,6 +4038,18 @@ async function runTests() {
       `Reasoning model ${model} must not send temperature`
     );
   }
+
+  calls.length = 0;
+  await chatCompletion(
+    { kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o', apiKey: 'k' },
+    messages,
+    {
+      fetchImpl: mockFetch({ choices: [{ message: { content: 'standard' } }] })
+    }
+  );
+  const standardBody = JSON.parse(calls[0].init.body);
+  assert.strictEqual(standardBody.model, 'gpt-4o');
+  assert.strictEqual(standardBody.temperature, 0.2, 'Standard OpenAI models must send the default temperature');
 
   calls.length = 0;
   await chatCompletion(
@@ -4098,6 +4138,18 @@ async function runTests() {
     128000,
     'Namespaced hosted model ids match on their last segment'
   );
+  assert.deepStrictEqual(resolveContextWindow({ provider: 'groq', model: 'openai/gpt-oss-120b' }), {
+    tokens: 131072,
+    source: 'model'
+  });
+  assert.deepStrictEqual(resolveContextWindow({ provider: 'together', model: 'deepseek-ai/DeepSeek-V4.1-Flash' }), {
+    tokens: 1000000,
+    source: 'model'
+  });
+  assert.deepStrictEqual(resolveContextWindow({ provider: 'deepseek', model: 'deepseek-flash' }), {
+    tokens: 64000,
+    source: 'model'
+  });
   assert.deepStrictEqual(resolveContextWindow({ provider: 'openai', model: 'some-future-model' }), {
     tokens: 128000,
     source: 'provider-default'
