@@ -523,6 +523,26 @@ async function testCompleteStepDecisionNamespace() {
   }
 }
 
+async function testCompleteStepRejectsArrayDecisions() {
+  console.log('\n▶ Test: complete_step rejects array decisions without writing state (#352)');
+  const dir = createProject();
+  try {
+    const host = await startHost(dir);
+    const result = await host.callNamedTool('complete_step', {
+      decisions: ['PostgreSQL'],
+      response: '# Step 1 done\n\nPicked the stack.'
+    });
+    assert.ok(result.isError, 'Array decisions return a tool error');
+    assert.match(result.content[0].text, /"decisions" must be an object/);
+    assert.deepStrictEqual(Object.keys(loadContext(dir).decisions || {}), [], 'No decisions.0 key is written');
+    assert.ok(!snapshotExists(dir, 1), 'Rejected step leaves no undo snapshot');
+    await host.close();
+    console.log('  ✔ complete_step rejects array decisions.');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function testExportRules() {
   console.log('\n▶ Test: export_rules syncs decisions into editor rule files');
   const dir = createProject();
@@ -641,6 +661,7 @@ async function runTests() {
   await testFailures();
   await testUndoStep();
   await testCompleteStepDecisionNamespace();
+  await testCompleteStepRejectsArrayDecisions();
   await testExportRules();
   await testInitProject();
   completed = true;
