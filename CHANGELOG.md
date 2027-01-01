@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fail-Fast on Partial Flags:** when stdin is not a terminal and only some init values are supplied, `init` exits 1 with the missing flag names instead of waiting for input that will never arrive.
 - **Decision Parsing of Bold Colons and Wide Tables:** `parseDecisions` now extracts `- **Key:** Value` pairs (colon inside the bold markers) and reads key/value from the first two cells of Markdown decision tables with extra columns (e.g. Rationale), instead of dropping those rows.
 - **Existing BUILD_LOG.md on Export:** `export` keeps a `BUILD_LOG.md` that it did not generate, unless `--force` is used, and `--dry-run` shows it as preserved.
+- **Clean Machine-Readable Output During Recovery:** the warning printed when a corrupted `state.json` or `context.json` is restored from a snapshot now goes to stderr instead of stdout, so `status --json`, other piped output and the MCP stream stay valid.
 
 ### Security
 - **Remote Template Downloads:** `init --template <url>` now rejects `http://` URLs, redirects to non-HTTPS URLs, and responses larger than 1 MB.
