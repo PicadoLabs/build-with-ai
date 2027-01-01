@@ -27,7 +27,7 @@ jobs:
           sync-labels: true
 
       - name: Apply Type and Status Labels
-        uses: actions/github-script@373c709c69115d41ff229c7e5df9f8788daa9553  # v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
         continue-on-error: true
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
