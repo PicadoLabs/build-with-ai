@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const fs = require('fs');
+const path = require('path');
 const { fetchRegistry, filterTemplates } = require('../lib/registry');
 const { Command } = require('commander');
 const pc = require('picocolors');
@@ -9,6 +10,7 @@ const {
   loadState,
   saveState,
   loadContext,
+  loadContextStrict,
   saveContext,
   saveHistory,
   getAllHistory,
@@ -19,7 +21,7 @@ const {
   undoLastStep
 } = require('../lib/state');
 const { loadTemplates, getTemplate, resolveStepPrompt } = require('../lib/promptEngine');
-const { setByPath, getByPath, flattenObject } = require('../lib/contextBuilder');
+const { setByPath, getByPath, deleteByPath, flattenObject } = require('../lib/contextBuilder');
 const { runConfigEditor, formatEditorValue } = require('../lib/configEditor');
 const { copyToClipboard, readFromClipboard } = require('../lib/clipboard');
 const { parseDecisions } = require('../lib/decisionParser');
@@ -46,6 +48,98 @@ const { detectSlopMarkers } = require('../lib/stepRunner');
 const logger = require('../lib/logger');
 
 const program = new Command();
+let activeDoneSnapshot = null;
+
+function markActiveDoneContextWritten() {
+  if (activeDoneSnapshot) activeDoneSnapshot.wroteContext = true;
+}
+
+function setDoneContextValue(context, key, value) {
+  const keys = String(key).split('.');
+  const ancestors = [];
+  if (activeDoneSnapshot) {
+    for (let index = 1; index < keys.length; index++) {
+      const prefix = keys.slice(0, index).join('.');
+      const ancestor = getByPath(context, prefix);
+      if (ancestor === undefined || ancestor === null || typeof ancestor !== 'object') {
+        ancestors.push(prefix);
+      }
+    }
+  }
+  if (!setByPath(context, key, value)) return false;
+  if (activeDoneSnapshot) {
+    activeDoneSnapshot.contextWrites.push({ key, value, ancestors });
+  }
+  return true;
+}
+
+function saveDoneContext(context) {
+  if (!activeDoneSnapshot) {
+    saveContext(context);
+    return;
+  }
+  const { storageDir, contextWrites } = activeDoneSnapshot;
+  let current;
+  try {
+    current = loadContextStrict(process.cwd(), storageDir);
+  } catch {
+    current = context;
+  }
+  for (const { key, value } of contextWrites) {
+    setByPath(current, key, value);
+  }
+  saveContext(current, process.cwd(), storageDir);
+}
+
+function sameContextValue(left, right) {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+    return false;
+  }
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function rollbackActiveDoneSnapshot() {
+  if (!activeDoneSnapshot) return false;
+  const { step, storageDir, wroteContext, contextWrites } = activeDoneSnapshot;
+  activeDoneSnapshot = null;
+  const snapshot = loadSnapshot(step, process.cwd(), storageDir);
+  if (wroteContext && contextWrites.length > 0 && snapshot && snapshot.context) {
+    let current;
+    try {
+      current = loadContextStrict(process.cwd(), storageDir);
+    } catch (error) {
+      logger.warn(
+        `Could not read context.json while rolling back Step ${step}: ${error.message}. Left context.json and snapshot unchanged.`
+      );
+      return false;
+    }
+    for (let index = contextWrites.length - 1; index >= 0; index--) {
+      const { key, value: writtenValue, ancestors = [] } = contextWrites[index];
+      if (!sameContextValue(getByPath(current, key), writtenValue)) continue;
+      const previousValue = getByPath(snapshot.context, key);
+      if (previousValue === undefined) {
+        deleteByPath(current, key);
+      } else {
+        setByPath(current, key, previousValue);
+      }
+      for (const ancestorPath of [...ancestors].reverse()) {
+        const ancestorValue = getByPath(current, ancestorPath);
+        if (ancestorValue === null || typeof ancestorValue !== 'object' || Array.isArray(ancestorValue)) continue;
+        if (Object.keys(ancestorValue).length > 0) continue;
+        const previousAncestor = getByPath(snapshot.context, ancestorPath);
+        if (previousAncestor === undefined) {
+          deleteByPath(current, ancestorPath);
+        } else {
+          setByPath(current, ancestorPath, previousAncestor);
+        }
+      }
+    }
+    saveContext(current, process.cwd(), storageDir);
+  }
+  deleteSnapshot(step, process.cwd(), storageDir);
+  return true;
+}
 
 function requireInitializedProject() {
   if (isInitialized()) return;
@@ -1045,7 +1139,15 @@ program
     // Snapshot state.json + context.json BEFORE this step's decisions are
     // recorded, so `npx build-with-ai undo` can restore the exact pre-step
     // state (#115). Removed again below if the user declines to advance.
-    saveSnapshot(currentStepNum);
+    const snapshotPath = saveSnapshot(currentStepNum);
+    activeDoneSnapshot = snapshotPath
+      ? {
+          step: currentStepNum,
+          storageDir: path.dirname(path.dirname(snapshotPath)),
+          wroteContext: false,
+          contextWrites: []
+        }
+      : null;
 
     // Soft, non-blocking nudge: warn if the step's declared target files
     // have not been created in the workspace yet.
@@ -1076,7 +1178,7 @@ program
         }
       ]);
       if (!advanceAnyway) {
-        deleteSnapshot(currentStepNum);
+        rollbackActiveDoneSnapshot();
         console.log(
           pc.dim('Keeping the current step open. Create the missing files, then run `npx build-with-ai done` again.')
         );
@@ -1121,9 +1223,10 @@ program
             .replace(/([A-Z])/g, ' $1')
             .replace(/^./, (str) => str.toUpperCase());
           console.log(`  ${pc.dim('•')} ${pc.bold(keyLabel)}: ${found[writeKey]}`);
-          setByPath(context, writeKey, found[writeKey]);
+          setDoneContextValue(context, writeKey, found[writeKey]);
         }
-        saveContext(context);
+        saveDoneContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       } else {
         console.log();
@@ -1147,10 +1250,11 @@ program
             }
           ]);
           if (val && val.trim()) {
-            setByPath(context, writeKey, val.trim());
+            setDoneContextValue(context, writeKey, val.trim());
           }
         }
-        saveContext(context);
+        saveDoneContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       } else if (stepWrites.length === 0) {
         const { generalDecision } = await safePrompt([
@@ -1162,9 +1266,10 @@ program
           }
         ]);
         if (generalDecision && generalDecision.trim()) {
-          setByPath(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
+          setDoneContextValue(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
         }
-        saveContext(context);
+        saveDoneContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       }
     } else {
@@ -1226,7 +1331,7 @@ program
               }
             ]);
             if (val && val.trim()) {
-              setByPath(context, writeKey, val.trim());
+              setDoneContextValue(context, writeKey, val.trim());
             }
           }
         } else {
@@ -1239,11 +1344,12 @@ program
             }
           ]);
           if (generalDecision && generalDecision.trim()) {
-            setByPath(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
+            setDoneContextValue(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
           }
         }
 
-        saveContext(context);
+        saveDoneContext(context);
+        markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       }
     }
@@ -1274,11 +1380,7 @@ program
         }
       ]);
       if (confirmDecision !== 'yes') {
-        const snapshot = loadSnapshot(currentStepNum);
-        if (snapshot && snapshot.context) {
-          saveContext(snapshot.context);
-        }
-        deleteSnapshot(currentStepNum);
+        rollbackActiveDoneSnapshot();
         console.log(
           pc.dim(
             confirmDecision === 'later'
@@ -1295,7 +1397,8 @@ program
       state.completedSteps.push(currentStepNum);
     }
     state.currentStep = currentStepNum + 1;
-    saveState(state);
+    saveState(state, process.cwd(), activeDoneSnapshot ? activeDoneSnapshot.storageDir : undefined);
+    activeDoneSnapshot = null;
 
     console.log();
     logger.success(pc.bold(`Step ${currentStepNum} completed! Advanced to Step ${state.currentStep}/${totalSteps}.`));
@@ -1755,9 +1858,18 @@ program.action(async () => {
 });
 
 program.parseAsync(process.argv).catch((error) => {
-  // Corrupted state with no snapshot to restore from already carries a
-  // complete, actionable message: print it without a stack trace (#211).
-  if (error && error.code === 'CORRUPTED_STATE_NO_SNAPSHOT') {
+  if (error && error.code === 'PROMPT_INPUT_ENDED') {
+    if (activeDoneSnapshot !== null) {
+      rollbackActiveDoneSnapshot();
+      console.log(
+        pc.dim('Keeping the current step open. Run `npx build-with-ai done` again after the input is available.')
+      );
+    }
+    const [firstLine, ...rest] = error.message.split('\n');
+    console.error('\n' + pc.red(firstLine) + (rest.length ? '\n' + rest.join('\n') : ''));
+  } else if (error && error.code === 'CORRUPTED_STATE_NO_SNAPSHOT') {
+    // Corrupted state with no snapshot to restore from already carries a
+    // complete, actionable message: print it without a stack trace (#211).
     console.error(error.message);
   } else {
     console.error(error);
