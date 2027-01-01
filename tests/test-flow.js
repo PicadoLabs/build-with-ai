@@ -1152,6 +1152,28 @@ async function runTests() {
   assert.strictEqual(wideTable.found['decisions.auth'], 'JWT');
   assert.deepStrictEqual(wideTable.missing, []);
 
+  // Regression (#347): explicit final decisions win over an earlier comparison table.
+  const comparisonText = [
+    '| Category | Legacy / Option A | Recommended / Option B |',
+    '| --- | --- | --- |',
+    '| Runtime | Deno | Node.js 22 |',
+    '| Framework | Express | Fastify |',
+    '| Database | SQLite | PostgreSQL |',
+    '',
+    'Final Decisions',
+    '',
+    '- **Runtime**: Node.js 22',
+    '- **Framework**: Fastify',
+    '- **Database**: PostgreSQL'
+  ].join('\n');
+  const comparison = parseDecisions(comparisonText, ['decisions.runtime', 'decisions.framework', 'decisions.database']);
+  assert.deepStrictEqual(comparison.found, {
+    'decisions.runtime': 'Node.js 22',
+    'decisions.framework': 'Fastify',
+    'decisions.database': 'PostgreSQL'
+  });
+  assert.deepStrictEqual(comparison.missing, []);
+
   const optionalPipes = parseDecisions('Database | `SQLite`', ['decisions.database']);
   assert.strictEqual(optionalPipes.found['decisions.database'], 'SQLite');
 
