@@ -12,20 +12,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Non-Interactive Project Initialization:** `init` accepts `--yes/-y`, `--name`, `--level`, and `--idea`, enabling zero-prompt setup in CI, Docker, devcontainers, and coding agents. `--yes` fills missing values from documented defaults (`web-app`, current directory name, `Intermediate`, and a generic project idea), and stdin is never read.
 - **Built-in Template Selection via `--template`:** `--template` now accepts a built-in template ID (for example `--template saas-mvp`) alongside local file paths and HTTPS URLs.
+- **Production Templates:** added `go-rest-api` (#287), `rust-axum-api` (#288), and `nextjs-app-router` (#324) templates.
+- **MCP Sampling and Workflow Tools:** added MCP sampling for zero-key autonomous execution (#238) and `undo_step`, `export_rules`, and `init_project` MCP tools (#248).
 - **MCP Prompts and Resources:** the MCP server now implements `prompts/list`, `prompts/get`, `resources/list`, and `resources/read`. Workflow steps are exposed as prompts (`build-with-ai` for the current step, `step-N` for each step), and `context.json` is exposed as the `buildwithai://context` resource. The `initialize` response advertises the `prompts` and `resources` capabilities.
 - **Headless Re-Initialization Guard:** a non-interactive re-init exits 1 with a `--force` hint instead of overwriting an existing workflow. `--force` replaces state only after the template loads and every value validates.
+- **Project and Template Validation:** added the `validate` command plus `template new` and `template lint` commands (#240, #249).
+- **Self-Healing Verification Loop:** `next --run` can run verification commands in a closed loop and retry on failure (#251).
+- **Agent and Architecture Docs on Export:** `export` generates `ARCHITECTURE.md` and syncs `AGENTS.md`, with optional `SKILL.md` export (#247, #304).
+- **Anti-Slop Output Contract:** prompts request an output contract and the CLI detects slop markers (#303).
+- **Git Merge Driver:** added a merge driver and conflict resolver for `context.json` (#250).
 
 ### Changed
 - **Interactive Prefill:** in a terminal, supplied flags prefill the matching prompts while missing values are still asked.
 - **Workspace Template Cleanup:** re-initializing with a built-in template removes a stale `.buildwithai/template.json`, so later commands cannot resolve a previous custom template.
+- **Node.js Support:** aligned CI and package support with maintained LTS releases (#305).
+- **Capability-Based Model Hints:** replaced hardcoded recommended AI names with capability aliases (#300) and updated default model mappings (#275, #308).
+- **License Detection:** removed the MIT text from `LICENSE` so GitHub detects the project as Apache-2.0 (#310).
 
 ### Fixed
 - **Fail-Fast on Partial Flags:** when stdin is not a terminal and only some init values are supplied, `init` exits 1 with the missing flag names instead of waiting for input that will never arrive.
 - **Decision Parsing of Bold Colons and Wide Tables:** `parseDecisions` now extracts `- **Key:** Value` pairs (colon inside the bold markers) and reads key/value from the first two cells of Markdown decision tables with extra columns (e.g. Rationale), instead of dropping those rows.
 - **Existing BUILD_LOG.md on Export:** `export` keeps a `BUILD_LOG.md` that it did not generate, unless `--force` is used, and `--dry-run` shows it as preserved.
+- **Autonomous Step Safety:** review rejection stops the step (#286), copied prompts are not saved as AI responses (#333), and directory targets are skipped when writing file blocks (#356).
+- **Response and Endpoint Handling:** stripped markdown code fences from JSON responses (#262), handled JSX syntax in `.js` files (#266), and corrected the Groq OpenAI-compatible endpoint (#319).
+- **CLI and MCP Input Handling:** rejected unknown commands before opening the menu (#332), handled exhausted prompt input (#344), validated step numbers in `jump` and `history` (#281, #283), normalized the MCP `complete_step` decisions namespace (#265), reported unavailable MCP prompt state (#355), and rejected unknown project keys during template lint (#331).
+- **Branch-Scoped Storage:** rules and AI client paths now honor the branch-scoped storage directory (#267).
+- **Workspace Guidance:** standardized the missing-workspace message (#284) and updated default model mappings for Anthropic and Gemini (#275).
 
 ### Security
 - **Remote Template Downloads:** `init --template <url>` now rejects `http://` URLs, redirects to non-HTTPS URLs, and responses larger than 1 MB.
+- **Symlink Write Containment:** generated writes that escape through symlinks are rejected (#274).
+- **Target Files Validation:** `targetFiles` now rejects path traversal and invalid types (#276).
+- **Dependency and CI Hardening:** updated `cross-spawn` for npm audit advisories (#307), pinned GitHub Actions to full commit SHAs (#306), and added CodeQL analysis for JavaScript (#320).
 
 ---
 
