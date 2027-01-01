@@ -14,19 +14,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Built-in Template Selection via `--template`:** `--template` now accepts a built-in template ID (for example `--template saas-mvp`) alongside local file paths and HTTPS URLs.
 - **MCP Prompts and Resources:** the MCP server now implements `prompts/list`, `prompts/get`, `resources/list`, and `resources/read`. Workflow steps are exposed as prompts (`build-with-ai` for the current step, `step-N` for each step), and `context.json` is exposed as the `buildwithai://context` resource. The `initialize` response advertises the `prompts` and `resources` capabilities.
 - **Headless Re-Initialization Guard:** a non-interactive re-init exits 1 with a `--force` hint instead of overwriting an existing workflow. `--force` replaces state only after the template loads and every value validates.
+- **Project and Template Validation:** `validate` checks project state and template dependencies; `template new` scaffolds a template and `template lint` validates its schema and context contracts (#240, #249).
+- **Next.js App Router Template:** added a production workflow for Next.js applications (#324).
+- **Local Browser Dashboard (`ui`):** view workflow progress, phases, decisions and archived responses, or export documentation and editor rules, on localhost (#237).
+- **Multi-Agent Execution and Verification:** `next --run --pipeline architect,coder,reviewer` supports a multi-agent pipeline. `--verify <command>` and `--max-retries` run an optional local check and retry failing steps without marking them complete (#245, #251).
+- **Context Budget Estimates:** autonomous mode warns about prompt sizes approaching or exceeding a model's context window, and `next --json` exposes the estimate (#239).
+- **Expanded MCP Tools and Sampling:** added `undo_step`, `export_rules`, and `init_project`. Sampling-capable clients also expose `execute_step_sampled`, with a dry-run option and the client's own model instead of a provider key (#238, #248).
+- **Structured Git Merge Driver:** `git-setup` registers a three-way merge driver for `.buildwithai/context.json`, keeping unresolved conflicts recorded in valid JSON (#250).
+- **Architecture, Agent and Skill Exports:** `export` generates `ARCHITECTURE.md` and `AGENTS.md`; `--skill` adds `SKILL.md`. Rules export synchronizes its managed block in `AGENTS.md` and supports decision filtering via `rules.config.json`. Existing `ARCHITECTURE.md`, `AGENTS.md`, and `SKILL.md` are preserved by document export unless `--force` is given (#225, #247, #304).
+- **Prompt Output Contract:** generated prompts request complete implementations, and autonomous or clipboard-based steps warn about common omitted-code and placeholder markers (#303).
 
 ### Changed
 - **Interactive Prefill:** in a terminal, supplied flags prefill the matching prompts while missing values are still asked.
 - **Workspace Template Cleanup:** re-initializing with a built-in template removes a stale `.buildwithai/template.json`, so later commands cannot resolve a previous custom template.
+- **Node.js Support:** requires Node.js 22 or newer, with CI covering Node.js 22, 24 and 26 (#305).
+- **Model Defaults:** refreshed model capability aliases and the default Anthropic and Gemini models while retaining user overrides (#275, #308).
 
 ### Fixed
 - **Fail-Fast on Partial Flags:** when stdin is not a terminal and only some init values are supplied, `init` exits 1 with the missing flag names instead of waiting for input that will never arrive.
 - **Decision Parsing of Bold Colons and Wide Tables:** `parseDecisions` now extracts `- **Key:** Value` pairs (colon inside the bold markers) and reads key/value from the first two cells of Markdown decision tables with extra columns (e.g. Rationale), instead of dropping those rows.
 - **Existing BUILD_LOG.md on Export:** `export` keeps a `BUILD_LOG.md` that it did not generate, unless `--force` is used, and `--dry-run` shows it as preserved.
 - **Clean Machine-Readable Output During Recovery:** the warning printed when a corrupted `state.json` or `context.json` is restored from a snapshot now goes to stderr instead of stdout, so `status --json`, other piped output and the MCP stream stay valid.
+- **Autonomous File Validation:** skip truncated generated file blocks and check syntax before writing (including JSX in JavaScript files), with `--force` available for invalid syntax; reject malformed or unsafe template `targetFiles` values, and catch unknown project keys in `template lint` (#234, #266, #276, #331).
+- **Autonomous Undo and Rejection:** save a snapshot before autonomous steps; rejecting a review cancels the step instead of advancing it (#243, #286).
+- **State Recovery:** archive corrupt state or context JSON and restore from the latest valid snapshot when one is available; undo the most recently modified snapshot (#201, #242).
+- **Branch-Scoped Configuration:** editor rules, provider environment settings and model aliases now read from the active branch's storage directory when branch scoping is enabled (#267, #301).
+- **Decision and Response Parsing:** recognize numbered decisions and Markdown tables, strip fences from JSON responses, and normalize CLI/MCP decisions under the `decisions` namespace without duplicating it (#203, #224, #226, #262, #265).
+- **CLI Validation and Input:** validate step numbers in `jump` and `history`, show consistent uninitialized-workspace guidance, and handle multiline input in interactive `done` (#241, #283, #284).
+- **Documentation Exports:** generate setup instructions appropriate to non-Node.js projects and recognize alternative authentication decision keys (#205, #208).
+- **Provider Compatibility:** correct the OpenAI-compatible Groq API endpoint and omit unsupported temperature settings for OpenAI reasoning models (#193, #319).
+- **Clipboard Fallback:** try OSC 52 when clipboardy cannot write a step prompt (#244).
 
 ### Security
 - **Remote Template Downloads:** `init --template <url>` now rejects `http://` URLs, redirects to non-HTTPS URLs, and responses larger than 1 MB.
+- **Generated File Boundaries:** reject generated writes escaping the project through symlinks, and protect CI workflows, Git hooks and the root environment file from model-generated writes (#207, #274).
+- **Dependency Security:** update the transitive `cross-spawn` dependency to 7.1.2 to address published advisories (#307).
+- **Static Analysis:** add a CodeQL workflow for JavaScript (#320).
 
 ---
 
