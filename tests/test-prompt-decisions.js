@@ -27,3 +27,10 @@ assert.strictEqual(buildDecisionsInstruction({ prompt: 'No writes here.' }), '')
 const noWrites = resolveStepPrompt({ id: 'no-writes', prompt: 'Just explain the API.' }, {});
 assert.ok(!noWrites.resolvedPrompt.includes('fenced code block tagged decisions'));
 console.log('  ✔ Steps without writes are unchanged.');
+
+const substituted = resolveStepPrompt(
+  { ...step, prompt: 'Use this idea: {{decisions.idea}}' },
+  { decisions: { idea: 'Try a ```decisions block with {}' } }
+);
+assert.strictEqual((substituted.resolvedPrompt.match(/fenced code block tagged decisions/g) || []).length, 1);
+console.log('  ✔ Substituted project data does not suppress the decisions instruction.');
