@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Headless Re-Initialization Guard:** a non-interactive re-init exits 1 with a `--force` hint instead of overwriting an existing workflow. `--force` replaces state only after the template loads and every value validates.
 - **Project and Template Validation:** added the `validate` command plus `template new` and `template lint` commands (#240, #249).
 - **Self-Healing Verification Loop:** `next --run` can run verification commands in a closed loop and retry on failure (#251).
-- **Agent and Architecture Docs on Export:** `export` generates `ARCHITECTURE.md` and syncs `AGENTS.md`, with optional `SKILL.md` export (#247, #304).
+- **Agent and Architecture Docs on Export:** `export` generates `ARCHITECTURE.md` and preserves an existing `AGENTS.md` unless `--force`; `export --rules` updates the managed rules block in `AGENTS.md`, and `export --skill` writes `SKILL.md` (#247, #304).
 - **Anti-Slop Output Contract:** prompts request an output contract and the CLI detects slop markers (#303).
 - **Git Merge Driver:** added a merge driver and conflict resolver for `context.json` (#250).
 
@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Interactive Prefill:** in a terminal, supplied flags prefill the matching prompts while missing values are still asked.
 - **Workspace Template Cleanup:** re-initializing with a built-in template removes a stale `.buildwithai/template.json`, so later commands cannot resolve a previous custom template.
 - **Node.js Support:** aligned CI and package support with maintained LTS releases (#305).
-- **Capability-Based Model Hints:** replaced hardcoded recommended AI names with capability aliases (#300) and updated default model mappings (#275, #308).
+- **Capability-Based Model Hints:** updated several built-in templates to use capability aliases instead of hardcoded model names (#300), and updated default model mappings (#275, #308).
 - **License Detection:** removed the MIT text from `LICENSE` so GitHub detects the project as Apache-2.0 (#310).
 
 ### Fixed
@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - **Remote Template Downloads:** `init --template <url>` now rejects `http://` URLs, redirects to non-HTTPS URLs, and responses larger than 1 MB.
-- **Symlink Write Containment:** generated writes that escape through symlinks are rejected (#274).
+- **Symlink Write Containment:** model-generated file writes that escape the project root through a symlink are rejected (#274).
 - **Target Files Validation:** `targetFiles` now rejects path traversal and invalid types (#276).
 - **Dependency and CI Hardening:** updated `cross-spawn` for npm audit advisories (#307), pinned GitHub Actions to full commit SHAs (#306), and added CodeQL analysis for JavaScript (#320).
 
