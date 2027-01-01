@@ -10,6 +10,7 @@ const {
   loadState,
   saveState,
   loadContext,
+  loadContextStrict,
   saveContext,
   saveHistory,
   getAllHistory,
@@ -54,9 +55,40 @@ function markActiveDoneContextWritten() {
 }
 
 function setDoneContextValue(context, key, value) {
+  const keys = String(key).split('.');
+  const ancestors = [];
+  if (activeDoneSnapshot) {
+    for (let index = 1; index < keys.length; index++) {
+      const prefix = keys.slice(0, index).join('.');
+      const ancestor = getByPath(context, prefix);
+      if (ancestor === undefined || ancestor === null || typeof ancestor !== 'object') {
+        ancestors.push(prefix);
+      }
+    }
+  }
   if (!setByPath(context, key, value)) return false;
-  if (activeDoneSnapshot) activeDoneSnapshot.contextWrites.set(key, value);
+  if (activeDoneSnapshot) {
+    activeDoneSnapshot.contextWrites.push({ key, value, ancestors });
+  }
   return true;
+}
+
+function saveDoneContext(context) {
+  if (!activeDoneSnapshot) {
+    saveContext(context);
+    return;
+  }
+  const { storageDir, contextWrites } = activeDoneSnapshot;
+  let current;
+  try {
+    current = loadContextStrict(process.cwd(), storageDir);
+  } catch {
+    current = context;
+  }
+  for (const { key, value } of contextWrites) {
+    setByPath(current, key, value);
+  }
+  saveContext(current, process.cwd(), storageDir);
 }
 
 function sameContextValue(left, right) {
@@ -72,15 +104,35 @@ function rollbackActiveDoneSnapshot() {
   const { step, storageDir, wroteContext, contextWrites } = activeDoneSnapshot;
   activeDoneSnapshot = null;
   const snapshot = loadSnapshot(step, process.cwd(), storageDir);
-  if (wroteContext && contextWrites.size > 0 && snapshot && snapshot.context) {
-    const current = loadContext(process.cwd(), storageDir);
-    for (const [key, writtenValue] of contextWrites) {
+  if (wroteContext && contextWrites.length > 0 && snapshot && snapshot.context) {
+    let current;
+    try {
+      current = loadContextStrict(process.cwd(), storageDir);
+    } catch (error) {
+      logger.warn(
+        `Could not read context.json while rolling back Step ${step}: ${error.message}. Left context.json and snapshot unchanged.`
+      );
+      return false;
+    }
+    for (let index = contextWrites.length - 1; index >= 0; index--) {
+      const { key, value: writtenValue, ancestors = [] } = contextWrites[index];
       if (!sameContextValue(getByPath(current, key), writtenValue)) continue;
       const previousValue = getByPath(snapshot.context, key);
       if (previousValue === undefined) {
         deleteByPath(current, key);
       } else {
         setByPath(current, key, previousValue);
+      }
+      for (const ancestorPath of [...ancestors].reverse()) {
+        const ancestorValue = getByPath(current, ancestorPath);
+        if (ancestorValue === null || typeof ancestorValue !== 'object' || Array.isArray(ancestorValue)) continue;
+        if (Object.keys(ancestorValue).length > 0) continue;
+        const previousAncestor = getByPath(snapshot.context, ancestorPath);
+        if (previousAncestor === undefined) {
+          deleteByPath(current, ancestorPath);
+        } else {
+          setByPath(current, ancestorPath, previousAncestor);
+        }
       }
     }
     saveContext(current, process.cwd(), storageDir);
@@ -1093,7 +1145,7 @@ program
           step: currentStepNum,
           storageDir: path.dirname(path.dirname(snapshotPath)),
           wroteContext: false,
-          contextWrites: new Map()
+          contextWrites: []
         }
       : null;
 
@@ -1173,7 +1225,7 @@ program
           console.log(`  ${pc.dim('•')} ${pc.bold(keyLabel)}: ${found[writeKey]}`);
           setDoneContextValue(context, writeKey, found[writeKey]);
         }
-        saveContext(context);
+        saveDoneContext(context);
         markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       } else {
@@ -1201,7 +1253,7 @@ program
             setDoneContextValue(context, writeKey, val.trim());
           }
         }
-        saveContext(context);
+        saveDoneContext(context);
         markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       } else if (stepWrites.length === 0) {
@@ -1216,7 +1268,7 @@ program
         if (generalDecision && generalDecision.trim()) {
           setDoneContextValue(context, `decisions.${currentStep.id.replace(/-/g, '_')}`, generalDecision.trim());
         }
-        saveContext(context);
+        saveDoneContext(context);
         markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       }
@@ -1296,7 +1348,7 @@ program
           }
         }
 
-        saveContext(context);
+        saveDoneContext(context);
         markActiveDoneContextWritten();
         logger.success('Saved decisions to context.json');
       }
@@ -1345,7 +1397,7 @@ program
       state.completedSteps.push(currentStepNum);
     }
     state.currentStep = currentStepNum + 1;
-    saveState(state);
+    saveState(state, process.cwd(), activeDoneSnapshot ? activeDoneSnapshot.storageDir : undefined);
     activeDoneSnapshot = null;
 
     console.log();
