@@ -18,7 +18,7 @@ const {
   deleteSnapshot,
   undoLastStep
 } = require('../lib/state');
-const { loadTemplates, getTemplate } = require('../lib/promptEngine');
+const { loadTemplates, getTemplate, resolveStepPrompt } = require('../lib/promptEngine');
 const { setByPath, getByPath } = require('../lib/contextBuilder');
 const { runConfigEditor, formatEditorValue } = require('../lib/configEditor');
 const { readFromClipboard } = require('../lib/clipboard');
