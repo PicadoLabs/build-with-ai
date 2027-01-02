@@ -1187,6 +1187,27 @@ async function runTests() {
   );
   assert.strictEqual(emptyBoldColon.found['decisions.database'], 'PostgreSQL');
 
+  const boldProse = parseDecisions(
+    '| Database | PostgreSQL |\n\n**Database** stores relational records.',
+    ['decisions.database']
+  );
+  assert.strictEqual(boldProse.found['decisions.database'], 'PostgreSQL');
+
+  const boldProseThenExplicit = parseDecisions(
+    '| Database | PostgreSQL |\n\n**Database** stores relational records.\n\nFinal decisions\nDatabase: PostgreSQL',
+    ['decisions.database']
+  );
+  assert.strictEqual(boldProseThenExplicit.found['decisions.database'], 'PostgreSQL');
+
+  const spacedColon = parseDecisions('| Database | PostgreSQL |\n\n**Database** :', ['decisions.database']);
+  assert.strictEqual(spacedColon.found['decisions.database'], 'PostgreSQL');
+
+  const optionalPipeRow = parseDecisions('**Database** | SQLite', ['decisions.database']);
+  assert.strictEqual(optionalPipeRow.found['decisions.database'], 'SQLite');
+
+  const separatorFreeOnly = parseDecisions('**Database** PostgreSQL', ['decisions.database']);
+  assert.strictEqual(separatorFreeOnly.found['decisions.database'], 'PostgreSQL');
+
   const optionalPipes = parseDecisions('Database | `SQLite`', ['decisions.database']);
   assert.strictEqual(optionalPipes.found['decisions.database'], 'SQLite');
 
