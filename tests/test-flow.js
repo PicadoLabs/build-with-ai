@@ -1152,6 +1152,62 @@ async function runTests() {
   assert.strictEqual(wideTable.found['decisions.auth'], 'JWT');
   assert.deepStrictEqual(wideTable.missing, []);
 
+  // Regression (#347): explicit final decisions win over an earlier comparison table.
+  const comparisonText = [
+    '| Category | Legacy / Option A | Recommended / Option B |',
+    '| --- | --- | --- |',
+    '| Runtime | Deno | Node.js 22 |',
+    '| Framework | Express | Fastify |',
+    '| Database | SQLite | PostgreSQL |',
+    '',
+    'Final Decisions',
+    '',
+    '- **Runtime**: Node.js 22',
+    '- **Framework**: Fastify',
+    '- **Database**: PostgreSQL'
+  ].join('\n');
+  const comparison = parseDecisions(comparisonText, ['decisions.runtime', 'decisions.framework', 'decisions.database']);
+  assert.deepStrictEqual(comparison.found, {
+    'decisions.runtime': 'Node.js 22',
+    'decisions.framework': 'Fastify',
+    'decisions.database': 'PostgreSQL'
+  });
+  assert.deepStrictEqual(comparison.missing, []);
+
+  // A later empty bold label must not replace an earlier table value with a separator.
+  const emptyBold = parseDecisions('| Database | PostgreSQL |\n\n**Database**:\nRecommended for relational data.', [
+    'decisions.database'
+  ]);
+  assert.strictEqual(emptyBold.found['decisions.database'], 'PostgreSQL');
+  assert.deepStrictEqual(emptyBold.missing, []);
+
+  const emptyBoldColon = parseDecisions(
+    '| Database | PostgreSQL |\n\n**Database:**\nRecommended for relational data.',
+    ['decisions.database']
+  );
+  assert.strictEqual(emptyBoldColon.found['decisions.database'], 'PostgreSQL');
+
+  const boldProse = parseDecisions(
+    '| Database | PostgreSQL |\n\n**Database** stores relational records.',
+    ['decisions.database']
+  );
+  assert.strictEqual(boldProse.found['decisions.database'], 'PostgreSQL');
+
+  const boldProseThenExplicit = parseDecisions(
+    '| Database | PostgreSQL |\n\n**Database** stores relational records.\n\nFinal decisions\nDatabase: PostgreSQL',
+    ['decisions.database']
+  );
+  assert.strictEqual(boldProseThenExplicit.found['decisions.database'], 'PostgreSQL');
+
+  const spacedColon = parseDecisions('| Database | PostgreSQL |\n\n**Database** :', ['decisions.database']);
+  assert.strictEqual(spacedColon.found['decisions.database'], 'PostgreSQL');
+
+  const optionalPipeRow = parseDecisions('**Database** | SQLite', ['decisions.database']);
+  assert.strictEqual(optionalPipeRow.found['decisions.database'], 'SQLite');
+
+  const separatorFreeOnly = parseDecisions('**Database** PostgreSQL', ['decisions.database']);
+  assert.strictEqual(separatorFreeOnly.found['decisions.database'], 'PostgreSQL');
+
   const optionalPipes = parseDecisions('Database | `SQLite`', ['decisions.database']);
   assert.strictEqual(optionalPipes.found['decisions.database'], 'SQLite');
 
