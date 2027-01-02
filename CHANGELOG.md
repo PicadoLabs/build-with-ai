@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Response and Endpoint Handling:** stripped markdown code fences from JSON responses (#262), handled JSX syntax in `.js` files (#266), and corrected the Groq OpenAI-compatible endpoint (#319).
 - **CLI and MCP Input Handling:** rejected unknown commands before opening the menu (#332), handled exhausted prompt input (#344), validated step numbers in `jump` and `history` (#281, #283), normalized the MCP `complete_step` decisions namespace (#265), reported unavailable MCP prompt state (#355), and rejected unknown project keys during template lint (#331).
 - **Branch-Scoped Storage:** rules and AI client paths now honor the branch-scoped storage directory (#267).
-- **Workspace Guidance:** standardized the missing-workspace message (#284) and updated default model mappings for Anthropic and Gemini (#275).
+- **Workspace Guidance:** standardized the missing-workspace message (#284).
 
 ### Security
 - **Remote Template Downloads:** `init --template <url>` now rejects `http://` URLs, redirects to non-HTTPS URLs, and responses larger than 1 MB.
